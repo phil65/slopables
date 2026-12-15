@@ -27,9 +27,14 @@ tags: [mechanism, geneva, crank-slider]
 generator: formcad@0.34.1      # tool and pinned version; the build runs exactly this version
 license: ""                    # license of the object itself, see below
 added: 2026-12-15
+group: geneva-driven-slider    # near-duplicate group (same kind of object), set by the import
+featured: true                 # optional: an owner favourite
+hidden: true                   # optional: never built or shown, not in index.json
+rating: 90                     # optional: the owner's rating, 0-100
 source:                        # the eval run it came from
   experiment: freestyle
   task: machine
+  server: 0.34.1
   variant: sonnet
   repeat: 1
   agent: claude-code sonnet
@@ -42,24 +47,41 @@ A hand-cranked Geneva drive that feeds a crank-slider. ...
 
 Everything else (images, models, pages) is built in CI and published to GitHub Pages.
 
-## Adding an entry
+## Adding entries
 
-Curation is by hand. The import CLI proposes candidates from formcad eval results: runs that passed
-every check and left a recipe, with their judge score, and with near-duplicates grouped (two
-crank-sliders from different runs), so you keep the best of a group.
+The library takes every eval run that passed its checks (failed runs are broken models and stay
+out). What to show is decided when the library is read, not at import (see "What the gallery
+shows").
 
 ```bash
 bun install
 bun run import ~/dev/oss/formcad/evals/results/freestyle     # list candidates (several dirs are fine)
-bun run import --add <run-dir> --tags mechanism,geneva --kind "geneva drive" [--slug geneva-slider]
+bun run import --add-all <results-dir>... [--generator formcad@0.34.2]
+bun run import --add <run-dir> [--tags a,b] [--kind k] [--slug s] [--generator g]   # one run
 ```
 
-`--add` writes `entries/<slug>/entry.md` and copies the recipe. The description is a first draft:
-taken from the agent's final reply when `run.json` is still there (the part that says what it built,
-without the params table, the checks and the complaints), else from the judge's reasons. Read it and
-edit it. The grouping is plain heuristics (name words and recipe structure), no model calls.
+`--add-all` adds every passed run with a recipe that is not in the library yet (runs are known by
+experiment/task/server/variant/repeat) and prints what it added. The slug comes from the recipe
+name (`-2`, `-3` when taken, the best judged run gets the plain one). `--generator` overrides the
+generator version, e.g. to build recipes from formcad 0.34.1 runs with a newer formcad.
 
-Then build locally (below), look at the page, and commit the entry folder.
+Each entry gets a `group`: runs and entries of the same kind of object (two crank-sliders from
+different runs) share a key. A group that already has entries keeps its key; a new one gets a slug
+of its best run's kind. The grouping is plain heuristics (name words and recipe structure), no
+model calls.
+
+The description is a first draft: taken from the agent's final reply when `run.json` is still there
+(the part that says what it built, without the params table, the checks and the complaints), else
+from the judge's reasons. Edit it, and set `featured`, `hidden` or `rating` by hand.
+
+## What the gallery shows
+
+By default, per group (an entry without a group is its own group): the featured entries, else the
+entry with the highest judge score, if that score is 50 or more. "Show all" shows every entry that
+is not hidden, the others labelled with their score and why they are not in the default view. The
+text filter works in both. `index.json` lists every entry that is not hidden, with `default` (what
+the gallery shows by default), `score`, `group`, `featured`, `rating`, `checks` and `model`
+(variant and agent), so a reader can filter itself.
 
 ## Build
 
@@ -84,12 +106,12 @@ Needs Node with npm and `ffmpeg` with libwebp. Generators install the pinned ver
    change). The next build skips the entry while the hash holds. Changing only `entry.md` rebuilds
    nothing but the pages.
 
-Then it writes the site: `index.html` (the gallery grid with a text filter; a card plays the
+Then it writes the site: `index.html` (the gallery grid with a text filter and the "show all" toggle; a card plays the
 turntable on hover), `entries/<slug>/index.html` (a [`<model-viewer>`](https://modelviewer.dev/) 3D
 view of the GLB, rendered on the visitor's GPU; the params with ranges and labels from `paramMeta`;
 downloads; provenance) and `index.json`, the same data for machines (format 1: per entry name,
-kind, tags, description, generator, provenance, params, and the file paths relative to the site
-root).
+kind, tags, description, generator, provenance, the selection fields above, params, and the file
+paths relative to the site root).
 
 A build takes a few seconds per entry; with no entries it writes an empty gallery. The workflow
 `.github/workflows/gallery.yml` runs tests and the build on every push and pull request, keeps

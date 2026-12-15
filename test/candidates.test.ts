@@ -16,7 +16,8 @@ import {
   similarity,
   stem,
 } from "../src/candidates.ts";
-import { entryFromRun, formatCandidates } from "../src/import.ts";
+import { addAll, entryFromRun, formatCandidates } from "../src/import.ts";
+import { loadEntries } from "../src/entry.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "cad-library-candidates-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -199,5 +200,54 @@ describe("runs", () => {
     expect(description).toBe("A crank-slider press.");
     const other = entryFromRun(readRun(join(tmp, "exp", "machine", "0.34.1", "haiku", "1")));
     expect(other.description).toBe("A plain slider.");
+  });
+});
+
+describe("--add-all", () => {
+  const results = join(tmp, "all");
+  const add = (task: string, variant: string, repeat: number, opts: Parameters<typeof fakeRun>[4]) => {
+    const dir = fakeRun("all", task, variant, repeat, opts);
+    return dir;
+  };
+  add("machine", "sonnet", 1, { name: "Crank-slider press" });
+  add("machine", "haiku", 1, { name: "crank-slider" });
+  add("machine", "haiku", 2, { name: "Crank-slider press" });
+  add("machine", "haiku", 3, { name: "Broken thing", status: "failed", passed: 4 });
+  add("invent", "sonnet", 1, { name: "Planetary gearbox" });
+  mkdirSync(join(results, "judgments"), { recursive: true });
+  writeFileSync(
+    join(results, "judgments", "machine.json"),
+    JSON.stringify({ scores: { "0.34.1/sonnet/1": { score: 2, rank: 1 }, "0.34.1/haiku/1": { score: 0, rank: 2 }, "0.34.1/haiku/2": { score: -1, rank: 3 } } }),
+  );
+  const entriesDir = join(tmp, "library");
+
+  test("adds every passed run once, with unique slugs and shared groups", () => {
+    const added = addAll([results], { entriesDir, today: "2026-12-15", generator: "formcad@0.34.2" });
+    expect(added.map((a) => [a.slug, a.group])).toEqual([
+      ["crank-slider-press", "crank-slider-press"],
+      ["crank-slider", "crank-slider-press"],
+      ["crank-slider-press-2", "crank-slider-press"],
+      ["planetary-gearbox", "planetary-gearbox"],
+    ]);
+    const entries = loadEntries(entriesDir);
+    expect(entries.map((e) => e.slug)).toEqual(["crank-slider", "crank-slider-press", "crank-slider-press-2", "planetary-gearbox"]);
+    expect(entries.every((e) => e.meta.generator === "formcad@0.34.2")).toBe(true);
+    expect(entries.find((e) => e.slug === "crank-slider-press")!.meta).toMatchObject({ group: "crank-slider-press", judge: { score: 88 } });
+  });
+
+  test("a second run adds only new runs, into the existing groups", () => {
+    expect(addAll([results], { entriesDir })).toEqual([]);
+    add("machine", "opus", 1, { name: "Crank slider with flywheel" });
+    add("invent", "opus", 1, { name: "Pill box" });
+    const added = addAll([results], { entriesDir });
+    expect(added.map((a) => [a.slug, a.group])).toEqual([
+      ["pill-box", "pill-box"],
+      ["crank-slider-with-flywheel", "crank-slider-press"],
+    ]);
+    expect(added.every((a) => a.run.generator === "formcad@0.34.1")).toBe(true);
+  });
+
+  test("--generator must be tool@version", () => {
+    expect(() => addAll([results], { entriesDir, generator: "formcad" })).toThrow("<tool>@<version>");
   });
 });

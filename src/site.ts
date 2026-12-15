@@ -1,11 +1,12 @@
 /**
- * The static site: `index.html` (gallery grid with a text filter), one `entries/<slug>/index.html`
+ * The static site: `index.html` (gallery grid, text filter, "show all"), one `entries/<slug>/index.html`
  * per entry (3D viewer, params, downloads, provenance), `index.json` for machines and `style.css`.
  * Plain strings, no framework; every interpolated value goes through `esc`.
  */
 import type { Entry } from "./entry.ts";
 import type { Param } from "./generators.ts";
 import type { SiteFile } from "./media.ts";
+import { DEFAULT_MIN_SCORE, type Selection } from "./select.ts";
 
 export const MODEL_VIEWER = "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js";
 export const INDEX_FORMAT = 1;
@@ -16,6 +17,8 @@ export interface SiteEntry {
   params: Param[];
   generatorHomepage: string;
   files: Partial<Record<SiteFile | "source", { path: string; bytes: number }>>;
+  /** Whether the gallery shows it by default, and why (`select.ts`). */
+  selection: Selection;
 }
 
 export function esc(text: unknown): string {
@@ -68,13 +71,17 @@ export function summary(description: string, max = 200): string {
   return plain.length <= max ? plain : `${plain.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
 }
 
-/** The machine-readable index: everything the gallery shows, with file paths relative to the site root. */
+/**
+ * The machine-readable index: every entry that is not hidden, with what a reader needs to filter
+ * itself (score, group, featured, rating, checks, model) and `default`, what the gallery shows
+ * first. File paths are relative to the site root.
+ */
 export function indexJson(entries: SiteEntry[], generated = new Date().toISOString()): string {
   const data = {
     format: INDEX_FORMAT,
     generated,
     count: entries.length,
-    entries: entries.map(({ entry, params, files }) => ({
+    entries: entries.map(({ entry, params, files, selection }) => ({
       slug: entry.slug,
       name: entry.meta.name,
       kind: entry.meta.kind,
@@ -84,6 +91,12 @@ export function indexJson(entries: SiteEntry[], generated = new Date().toISOStri
       generator: entry.meta.generator,
       license: entry.meta.license,
       added: entry.meta.added,
+      default: selection.default,
+      score: entry.meta.judge?.score ?? null,
+      group: entry.meta.group ?? null,
+      featured: entry.meta.featured ?? false,
+      rating: entry.meta.rating ?? null,
+      model: entry.meta.source ? { variant: entry.meta.source.variant, agent: entry.meta.source.agent ?? null } : null,
       source: entry.meta.source ?? null,
       judge: entry.meta.judge ?? null,
       checks: entry.meta.checks ?? null,
@@ -113,7 +126,7 @@ ${body}
 }
 
 const searchText = (e: Entry) =>
-  [e.meta.name, e.meta.kind, ...e.meta.tags, summary(e.description, 400)].join(" ").toLowerCase();
+  [e.meta.name, e.meta.kind, e.meta.group ?? "", ...e.meta.tags, summary(e.description, 400)].join(" ").toLowerCase();
 
 const tagList = (tags: string[], root: string, link: boolean) =>
   tags.length
@@ -122,47 +135,75 @@ const tagList = (tags: string[], root: string, link: boolean) =>
         .join("")}</ul>`
     : "";
 
+/** The gallery order: featured first, then by judge score, then by name. */
+export function galleryOrder(entries: SiteEntry[]): SiteEntry[] {
+  return [...entries].sort(
+    (a, b) =>
+      Number(b.entry.meta.featured ?? false) - Number(a.entry.meta.featured ?? false) ||
+      (b.entry.meta.judge?.score ?? -1) - (a.entry.meta.judge?.score ?? -1) ||
+      a.entry.meta.name.localeCompare(b.entry.meta.name),
+  );
+}
+
 export function indexHtml(entries: SiteEntry[]): string {
-  const cards = entries
-    .map(({ entry, files }) => {
+  const total = entries.length;
+  const byDefault = entries.filter((e) => e.selection.default).length;
+  const cards = galleryOrder(entries)
+    .map(({ entry, files, selection }) => {
       const thumb = files.thumbnail ? `<img src="${esc(files.thumbnail.path)}" width="400" height="300" loading="lazy" alt=""${files.turntable ? ` data-anim="${esc(files.turntable.path)}"` : ""}>` : `<div class="noimg"></div>`;
-      return `<a class="card" href="entries/${esc(entry.slug)}/" data-search="${esc(searchText(entry))}">
+      const badge = entry.meta.featured ? `<span class="badge featured">★ featured</span>` : "";
+      const label = [entry.meta.judge ? `score ${entry.meta.judge.score}` : "", selection.default ? "" : selection.reason]
+        .filter(Boolean)
+        .join(" · ");
+      return `<a class="card${selection.default ? "" : " weak"}" href="entries/${esc(entry.slug)}/" data-default="${selection.default ? 1 : 0}" data-search="${esc(searchText(entry))}">
 ${thumb}
-<span class="name">${esc(entry.meta.name)}</span>
+<span class="name">${esc(entry.meta.name)} ${badge}</span>
 <span class="kind">${esc(entry.meta.kind)}</span>
+<span class="score">${esc(label)}</span>
 ${tagList(entry.meta.tags, "", false)}
 </a>`;
     })
     .join("\n");
   const body = `<header>
 <h1>CAD library</h1>
-<p>Parametric CAD objects, each with its source, a 3D view and STEP, 3MF and GLB files. ${entries.length} ${entries.length === 1 ? "entry" : "entries"}. For machines: <a href="index.json">index.json</a>.</p>
-<input type="search" id="filter" placeholder="Filter by name, kind or tag" autocomplete="off"${entries.length ? "" : " disabled"}>
+<p>Parametric CAD objects, each with its source, a 3D view and STEP, 3MF and GLB files. For machines: <a href="index.json">index.json</a>.</p>
+<div class="controls">
+<input type="search" id="filter" placeholder="Filter by name, kind or tag" autocomplete="off"${total ? "" : " disabled"}>
+<label><input type="checkbox" id="all"${total ? "" : " disabled"}> Show all (${total})</label>
+<span id="count" class="muted"></span>
+</div>
+<p class="muted small">By default: the best of each group of alike objects (featured first, else the highest judge score), if its score is ${DEFAULT_MIN_SCORE} or more. ${byDefault} of ${total}.</p>
 </header>
 <main>
 <div class="grid">
 ${cards}
 </div>
-<p id="empty" class="empty"${entries.length ? " hidden" : ""}>${entries.length ? "Nothing matches the filter." : "The library is empty so far."}</p>
+<p id="empty" class="empty"${total ? " hidden" : ""}>${total ? "Nothing matches." : "The library is empty so far."}</p>
 </main>
 <script>
 const input = document.getElementById("filter");
+const all = document.getElementById("all");
 const cards = [...document.querySelectorAll(".card")];
 function apply() {
   const words = input.value.toLowerCase().split(/\\s+/).filter(Boolean);
   let shown = 0;
   for (const card of cards) {
-    const hit = words.every((w) => card.dataset.search.includes(w));
+    const hit = (all.checked || card.dataset.default === "1") && words.every((w) => card.dataset.search.includes(w));
     card.hidden = !hit;
     if (hit) shown++;
   }
+  document.getElementById("count").textContent = cards.length ? shown + " shown" : "";
   if (cards.length) document.getElementById("empty").hidden = shown > 0;
   const url = new URL(location.href);
   if (input.value) url.searchParams.set("q", input.value); else url.searchParams.delete("q");
+  if (all.checked) url.searchParams.set("all", "1"); else url.searchParams.delete("all");
   history.replaceState(null, "", url);
 }
-input.value = new URLSearchParams(location.search).get("q") ?? "";
+const params = new URLSearchParams(location.search);
+input.value = params.get("q") ?? "";
+all.checked = params.get("all") === "1";
 input.addEventListener("input", apply);
+all.addEventListener("change", apply);
 apply();
 for (const img of document.querySelectorAll("img[data-anim]")) {
   const still = img.src;
@@ -219,6 +260,8 @@ function provenance(entry: Entry, generatorHomepage: string): string {
     rows.push(["Judge score", `${esc(m.judge.score)} / 100${esc(rank)}`]);
   }
   if (m.checks) rows.push(["Checks", esc(`${m.checks.passed} of ${m.checks.total} passed`)]);
+  if (m.rating !== undefined) rows.push(["Rating", `${esc(m.rating)} / 100`]);
+  if (m.group) rows.push(["Group", `<a href="../../?all=1&amp;q=${encodeURIComponent(m.group)}">${esc(m.group)}</a>`]);
   if (m.added) rows.push(["Added", esc(m.added)]);
   rows.push(["License", m.license ? esc(m.license) : "not decided yet"]);
   return `<dl class="facts">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
@@ -298,6 +341,12 @@ a { color: var(--accent); }
 .tags li { font-size: 0.8rem; background: #e0e7ff; color: #3730a3; border-radius: 999px; padding: 0 0.5rem; }
 .tags a { color: inherit; text-decoration: none; }
 .empty { color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.small { font-size: 0.85rem; margin: 0.4rem 0 0; }
+.card .score { padding: 0 0.75rem; font-size: 0.85rem; color: var(--muted); }
+.card.weak { opacity: 0.7; }
+.card.weak .score { color: #b45309; }
+.badge.featured { font-size: 0.75rem; font-weight: 500; color: #a16207; }
 .entry { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.5rem; padding-bottom: 2rem; }
 .view model-viewer, .view .still { width: 100%; aspect-ratio: 4 / 3; height: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
 .params-section { grid-column: 1 / -1; }

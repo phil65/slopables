@@ -176,6 +176,30 @@ describe("build", () => {
     rmSync(join(entries, "broken"), { recursive: true });
   });
 
+  test("hidden entries are left out; index.json marks the default selection", async () => {
+    const write = (slug: string, extra: Partial<EntryMeta>) => {
+      mkdirSync(join(entries, slug), { recursive: true });
+      writeFileSync(join(entries, slug, "entry.md"), serializeEntry({ ...meta, name: slug, ...extra }, "x"));
+      writeFileSync(join(entries, slug, "recipe.json"), recipe);
+    };
+    write("g-best", { group: "g", judge: { score: 80 } });
+    write("g-weak", { group: "g", judge: { score: 70 }, rating: 40 });
+    write("secret", { hidden: true, judge: { score: 99 } });
+    const calls: string[] = [];
+    await build({ entriesDir: entries, outDir: out, cacheDir: cache, generators: { formcad: fakeGenerator(calls) }, convert: fakeConvert, log: () => {} });
+    expect(calls).not.toContain("0.34.1:secret");
+    const index = JSON.parse(readFileSync(join(out, "index.json"), "utf8"));
+    const bySlug = Object.fromEntries(index.entries.map((e: { slug: string }) => [e.slug, e]));
+    expect(bySlug.secret).toBeUndefined();
+    expect(bySlug["g-best"]).toMatchObject({ default: true, score: 80, group: "g", featured: false, rating: null, model: { variant: "sonnet" } });
+    expect(bySlug["g-weak"]).toMatchObject({ default: false, score: 70, rating: 40 });
+    const html = readFileSync(join(out, "index.html"), "utf8");
+    expect(html).not.toContain("secret");
+    expect(html).toContain('data-default="0"');
+    expect(html).toContain("weaker variant of g-best");
+    for (const slug of ["g-best", "g-weak", "secret"]) rmSync(join(entries, slug), { recursive: true });
+  });
+
   test("jobs must be a positive integer", async () => {
     for (const jobs of [0, -1, Number.NaN, 1.5]) {
       await expect(build({ entriesDir: entries, outDir: out, cacheDir: cache, jobs, log: () => {} })).rejects.toThrow("positive integer");

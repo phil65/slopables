@@ -12,6 +12,7 @@ import { parseArgs } from "node:util";
 import { type Entry, loadEntries, splitGenerator } from "./entry.ts";
 import { GENERATORS, type Generator } from "./generators.ts";
 import { convertOutputs, SITE_FILES, type SiteFile } from "./media.ts";
+import { selectDefaults, type Selection } from "./select.ts";
 import { entryHtml, indexHtml, indexJson, type SiteEntry, STYLE } from "./site.ts";
 
 /** Bump when the outputs of an unchanged source change (other options, conversions, ...): every entry rebuilds. */
@@ -134,7 +135,7 @@ async function pool<T, R>(items: T[], jobs: number, fn: (item: T) => Promise<R>)
 }
 
 /** Copies an entry's cached outputs and source into the site and describes them. */
-function publishEntry({ entry, gen, hash }: Planned, cacheDir: string, outDir: string): SiteEntry {
+function publishEntry({ entry, gen, hash }: Planned, selection: Selection, cacheDir: string, outDir: string): SiteEntry {
   if (!hasOutputs(join(cacheDir, entry.slug), hash)) throw new Error(`${entry.slug}: no built outputs to publish`);
   const rel = `entries/${entry.slug}`;
   const dest = join(outDir, rel);
@@ -154,6 +155,7 @@ function publishEntry({ entry, gen, hash }: Planned, cacheDir: string, outDir: s
     params: gen.params(readFileSync(sourcePath, "utf8")),
     generatorHomepage: gen.homepage,
     files,
+    selection,
   };
   writeFileSync(join(dest, "index.html"), entryHtml(site));
   return site;
@@ -166,7 +168,8 @@ export async function build(options: BuildOptions): Promise<EntryResult[]> {
   const toolsDir = resolve(options.toolsDir ?? join(cacheDir, "..", "tools"));
   const generators = options.generators ?? GENERATORS;
   const log = options.log ?? console.log;
-  const entries = loadEntries(entriesDir);
+  // Hidden entries are not built, not shown and not in index.json.
+  const entries = loadEntries(entriesDir).filter((e) => !e.meta.hidden);
   mkdirSync(cacheDir, { recursive: true });
   const planned = entries.map((entry) => plan(entry, generators, cacheDir));
 
@@ -205,7 +208,10 @@ export async function build(options: BuildOptions): Promise<EntryResult[]> {
 
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
-  const site = planned.map((p) => publishEntry(p, cacheDir, outDir));
+  const selections = selectDefaults(
+    entries.map((e) => ({ slug: e.slug, group: e.meta.group, featured: e.meta.featured, score: e.meta.judge?.score })),
+  );
+  const site = planned.map((p) => publishEntry(p, selections.get(p.entry.slug)!, cacheDir, outDir));
   writeFileSync(join(outDir, "index.html"), indexHtml(site));
   writeFileSync(join(outDir, "index.json"), indexJson(site));
   writeFileSync(join(outDir, "style.css"), STYLE);

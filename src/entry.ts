@@ -33,6 +33,14 @@ export interface EntryMeta {
   license: string;
   /** Date added, `YYYY-MM-DD`. */
   added: string;
+  /** Near-duplicate group (same kind of object), a slug-like key the import computes. */
+  group?: string;
+  /** An owner favourite: shown by default, preferred within its group. */
+  featured?: boolean;
+  /** Never shown: left out of the build, the gallery and index.json. */
+  hidden?: boolean;
+  /** The owner's own rating, 0-100 (for later judge anchors). */
+  rating?: number;
   source?: EntrySource;
   judge?: EntryJudge;
   checks?: { passed: number; total: number };
@@ -73,11 +81,15 @@ export function serializeEntry(meta: EntryMeta, description: string): string {
     generator: meta.generator,
     license: meta.license,
     added: meta.added,
+    group: meta.group,
+    featured: meta.featured,
+    hidden: meta.hidden,
+    rating: meta.rating,
     source: meta.source,
     judge: meta.judge,
     checks: meta.checks,
   };
-  for (const key of Object.keys(ordered)) if (ordered[key] === undefined) delete ordered[key];
+  for (const key of Object.keys(ordered)) if (ordered[key] === undefined || ordered[key] === false) delete ordered[key];
   const yaml = Bun.YAML.stringify(ordered, null, 2).trimEnd();
   return `${FENCE}\n${yaml}\n${FENCE}\n\n${description.trim()}\n`;
 }
@@ -96,6 +108,10 @@ export function toMeta(data: Record<string, unknown>, where: string): EntryMeta 
   const tags = Array.isArray(data.tags) ? data.tags.map((t) => str(t)).filter(Boolean) : [];
   // YAML reads an unquoted 2026-12-15 as a string in Bun; a Date would come from other parsers.
   const added = data.added instanceof Date ? data.added.toISOString().slice(0, 10) : str(data.added);
+  const rating = data.rating;
+  if (rating !== undefined && rating !== null && (typeof rating !== "number" || rating < 0 || rating > 100)) {
+    throw new Error(`${where}: rating must be a number from 0 to 100`);
+  }
   return {
     name: str(data.name),
     kind: str(data.kind),
@@ -103,6 +119,10 @@ export function toMeta(data: Record<string, unknown>, where: string): EntryMeta 
     generator,
     license: str(data.license),
     added,
+    ...(data.group ? { group: str(data.group) } : {}),
+    ...(data.featured === true ? { featured: true } : {}),
+    ...(data.hidden === true ? { hidden: true } : {}),
+    ...(typeof rating === "number" ? { rating } : {}),
     source: data.source as EntrySource | undefined,
     judge: data.judge as EntryJudge | undefined,
     checks: data.checks as EntryMeta["checks"],
@@ -132,14 +152,16 @@ export function loadEntries(entriesDir: string): Entry[] {
 }
 
 export function slugify(text: string): string {
-  return (
-    text
-      .toLowerCase()
-      .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 60)
-      .replace(/-+$/, "") || "entry"
-  );
+  let slug = text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  // At most 60 characters, cut at a word boundary where there is one.
+  if (slug.length > 60) {
+    const cut = slug.lastIndexOf("-", 60);
+    slug = cut > 0 ? slug.slice(0, cut) : slug.slice(0, 60);
+  }
+  return slug || "entry";
 }

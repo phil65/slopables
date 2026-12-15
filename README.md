@@ -123,3 +123,5 @@ A build takes a few seconds per entry; with no entries it writes an empty galler
 The code in this repo is MIT licensed (`LICENSE`). The license of the objects themselves is still
 open: every entry has a `license` field, empty until that is decided, and the pages say "not decided
 yet".
+
+Plans and open decisions: [`docs/roadmap.md`](docs/roadmap.md).

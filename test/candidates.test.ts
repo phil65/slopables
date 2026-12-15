@@ -19,7 +19,7 @@ import {
 import { addAll, entryFromRun, formatCandidates } from "../src/import.ts";
 import { loadEntries } from "../src/entry.ts";
 
-const tmp = mkdtempSync(join(tmpdir(), "cad-library-candidates-"));
+const tmp = mkdtempSync(join(tmpdir(), "slopables-candidates-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 /** Writes a run folder like formcad's eval runner does. */

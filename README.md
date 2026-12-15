@@ -1,7 +1,7 @@
-# cad-library
+# Slopables
 
-A curated library of parametric CAD objects, with a gallery at
-**https://phil65.github.io/cad-library/**.
+A library of parametric CAD objects made by AI agents (openly: every object says which model made
+it and how a judge rated it), with a gallery at **https://phil65.github.io/slopables/**.
 
 The first entries come from agent eval runs of [formcad](https://github.com/phil65/formcad): in its
 open "invent" and "machine" tasks an agent designs an object or a mechanism of its own choosing. The

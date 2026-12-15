@@ -1,14 +1,14 @@
 {
-  "name": "cad-library",
+  "name": "slopables",
   "private": true,
   "description": "A curated library of parametric CAD objects with a static gallery",
   "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/phil65/cad-library.git"
+    "url": "git+https://github.com/phil65/slopables.git"
   },
-  "homepage": "https://phil65.github.io/cad-library/",
+  "homepage": "https://phil65.github.io/slopables/",
   "scripts": {
     "import": "bun run src/import.ts",
     "build": "bun run src/build.ts",

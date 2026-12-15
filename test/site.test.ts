@@ -9,7 +9,7 @@ import { SITE_FILES } from "../src/media.ts";
 import { esc, indexHtml, indexJson, isSafeUrl, markdown, summary } from "../src/site.ts";
 import { readZip, recompressZip, writeZip } from "../src/zip.ts";
 
-const tmp = mkdtempSync(join(tmpdir(), "cad-library-site-"));
+const tmp = mkdtempSync(join(tmpdir(), "slopables-site-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 const meta: EntryMeta = {

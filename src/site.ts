@@ -165,8 +165,8 @@ ${tagList(entry.meta.tags, "", false)}
     })
     .join("\n");
   const body = `<header>
-<h1>CAD library</h1>
-<p>Parametric CAD objects, each with its source, a 3D view and STEP, 3MF and GLB files. For machines: <a href="index.json">index.json</a>.</p>
+<h1>Slopables</h1>
+<p>Parametric CAD objects made by AI agents (model and judge score on every card), each with its source, a 3D view and STEP, 3MF and GLB files. For machines: <a href="index.json">index.json</a>.</p>
 <div class="controls">
 <input type="search" id="filter" placeholder="Filter by name, kind or tag" autocomplete="off"${total ? "" : " disabled"}>
 <label><input type="checkbox" id="all"${total ? "" : " disabled"}> Show all (${total})</label>
@@ -211,7 +211,7 @@ for (const img of document.querySelectorAll("img[data-anim]")) {
   img.closest(".card").addEventListener("mouseleave", () => { img.src = still; });
 }
 </script>`;
-  return page("CAD library", "", body);
+  return page("Slopables", "", body);
 }
 
 function fmtValue(v: unknown): string {
@@ -284,7 +284,7 @@ export function entryHtml(site: SiteEntry): string {
     .join("\n");
   const turntable = files.turntable ? `<img class="turntable" src="${esc(name("turntable"))}" loading="lazy" alt="Turntable animation">` : "";
   const body = `<header>
-<p><a href="../../">← CAD library</a></p>
+<p><a href="../../">← Slopables</a></p>
 <h1>${esc(entry.meta.name)}</h1>
 <p class="kind">${esc(entry.meta.kind)}</p>
 ${tagList(entry.meta.tags, "../../", true)}
@@ -311,7 +311,7 @@ ${paramsTable(params)}
   const head = `<meta name="description" content="${esc(summary(entry.description))}">
 <script type="module" src="${MODEL_VIEWER}"></script>
 `;
-  return page(`${entry.meta.name} · CAD library`, "../../", body, head);
+  return page(`${entry.meta.name} · Slopables`, "../../", body, head);
 }
 
 export const STYLE = `:root {

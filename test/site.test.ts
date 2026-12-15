@@ -192,11 +192,10 @@ describe("build", () => {
     const bySlug = Object.fromEntries(index.entries.map((e: { slug: string }) => [e.slug, e]));
     expect(bySlug.secret).toBeUndefined();
     expect(bySlug["g-best"]).toMatchObject({ default: true, score: 80, group: "g", featured: false, rating: null, model: { variant: "sonnet" } });
-    expect(bySlug["g-weak"]).toMatchObject({ default: false, score: 70, rating: 40 });
+    expect(bySlug["g-weak"]).toMatchObject({ default: true, score: 70, rating: 40 });
     const html = readFileSync(join(out, "index.html"), "utf8");
     expect(html).not.toContain("secret");
-    expect(html).toContain('data-default="0"');
-    expect(html).toContain("weaker variant of g-best");
+    expect(html).toContain("variant of g-best");
     for (const slug of ["g-best", "g-weak", "secret"]) rmSync(join(entries, slug), { recursive: true });
   });
 

@@ -76,8 +76,9 @@ from the judge's reasons. Edit it, and set `featured`, `hidden` or `rating` by h
 
 ## What the gallery shows
 
-By default, per group (an entry without a group is its own group): the featured entries, else the
-entry with the highest judge score, if that score is 50 or more. "Show all" shows every entry that
+By default the first 20 entries: the featured ones, then the best of each group of alike objects
+(an entry without a group is its own group), then the other variants, each by judge score. There is
+no score floor: scores are relative to the runs judged together. "Show all" shows every entry that
 is not hidden, the others labelled with their score and why they are not in the default view. The
 text filter works in both. `index.json` lists every entry that is not hidden, with `default` (what
 the gallery shows by default), `score`, `group`, `featured`, `rating`, `checks` and `model`

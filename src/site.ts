@@ -6,7 +6,7 @@
 import type { Entry } from "./entry.ts";
 import type { Param } from "./generators.ts";
 import type { SiteFile } from "./media.ts";
-import { DEFAULT_MIN_SCORE, type Selection } from "./select.ts";
+import { DEFAULT_COUNT, type Selection } from "./select.ts";
 
 export const MODEL_VIEWER = "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js";
 export const INDEX_FORMAT = 1;
@@ -152,7 +152,7 @@ export function indexHtml(entries: SiteEntry[]): string {
     .map(({ entry, files, selection }) => {
       const thumb = files.thumbnail ? `<img src="${esc(files.thumbnail.path)}" width="400" height="300" loading="lazy" alt=""${files.turntable ? ` data-anim="${esc(files.turntable.path)}"` : ""}>` : `<div class="noimg"></div>`;
       const badge = entry.meta.featured ? `<span class="badge featured">★ featured</span>` : "";
-      const label = [entry.meta.judge ? `score ${entry.meta.judge.score}` : "", selection.default ? "" : selection.reason]
+      const label = [entry.meta.judge ? `score ${entry.meta.judge.score}` : "", selection.default && !selection.reason.startsWith("variant of") ? "" : selection.reason]
         .filter(Boolean)
         .join(" · ");
       return `<a class="card${selection.default ? "" : " weak"}" href="entries/${esc(entry.slug)}/" data-default="${selection.default ? 1 : 0}" data-search="${esc(searchText(entry))}">
@@ -172,7 +172,7 @@ ${tagList(entry.meta.tags, "", false)}
 <label><input type="checkbox" id="all"${total ? "" : " disabled"}> Show all (${total})</label>
 <span id="count" class="muted"></span>
 </div>
-<p class="muted small">By default: the best of each group of alike objects (featured first, else the highest judge score), if its score is ${DEFAULT_MIN_SCORE} or more. ${byDefault} of ${total}.</p>
+<p class="muted small">By default the first ${DEFAULT_COUNT}: featured ones, then the best of each group of alike objects, then their variants, each by judge score. ${byDefault} of ${total}.</p>
 </header>
 <main>
 <div class="grid">

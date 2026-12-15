@@ -4,7 +4,8 @@
  * converts these for the web (`media.ts`), whatever made them. Today there is only formcad; an
  * OpenSCAD or build123d generator would be one more object here.
  */
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 /** A parameter a user can change, for the entry page. */
 export interface Param {
@@ -25,14 +26,18 @@ export interface Generator {
   sourceFile: string;
   /** The generator's website, linked from the entry page. */
   homepage: string;
-  /** Optional: fetch or install `version` before the (parallel) builds. */
-  prepare?(version: string): Promise<void>;
-  run(sourcePath: string, outDir: string, version: string): Promise<void>;
+  /** Optional: install `version` into `toolsDir` before the (parallel) builds. */
+  prepare?(version: string, toolsDir: string): Promise<void>;
+  run(sourcePath: string, outDir: string, version: string, toolsDir: string): Promise<void>;
   /** The params with ranges, read from the source. */
   params(sourceText: string): Param[];
 }
 
-/** Runs a command, throws with its output when it fails or takes longer than `timeoutMs`. */
+/**
+ * Runs a command, throws with its output when it fails or takes longer than `timeoutMs`. The timeout
+ * kills only this process: run the tool itself, not a launcher like `npx` whose child would outlive
+ * it and keep the pipes open.
+ */
 export async function run(cmd: string[], cwd: string, timeoutMs = 300_000): Promise<string> {
   const proc = Bun.spawn(cmd, { cwd, stdout: "pipe", stderr: "pipe", timeout: timeoutMs, killSignal: "SIGKILL" });
   const [out, err, code] = await Promise.all([
@@ -50,32 +55,40 @@ export async function run(cmd: string[], cwd: string, timeoutMs = 300_000): Prom
 
 const RAW_OUTPUTS = ["model.glb", "model.step", "model.3mf", "still.png", "turntable.apng"];
 
+/**
+ * Installs `formcad@<version>` once into `<toolsDir>/formcad@<version>/` (npm, through a temp dir so
+ * a failed install leaves nothing) and returns the path of its CLI.
+ */
+async function formcadCli(version: string, toolsDir: string): Promise<string> {
+  const dir = resolve(toolsDir, `formcad@${version}`);
+  const pkg = join(dir, "node_modules", "formcad", "package.json");
+  if (!existsSync(pkg)) {
+    const tmp = `${dir}.tmp`;
+    rmSync(tmp, { recursive: true, force: true });
+    mkdirSync(tmp, { recursive: true });
+    await run(["npm", "install", "--prefix", tmp, "--no-audit", "--no-fund", "--loglevel=error", `formcad@${version}`], tmp);
+    rmSync(dir, { recursive: true, force: true });
+    renameSync(tmp, dir);
+  }
+  const bin = (JSON.parse(readFileSync(pkg, "utf8")) as { bin?: Record<string, string> }).bin?.formcad;
+  if (!bin) throw new Error(`formcad@${version} has no formcad bin`);
+  return join(dir, "node_modules", "formcad", bin);
+}
+
 export const formcad: Generator = {
   tool: "formcad",
   sourceFile: "recipe.json",
   homepage: "https://phil65.github.io/formcad/",
-  async prepare(version) {
-    await run(["npx", "-y", `formcad@${version}`, "--help"], process.cwd());
+  async prepare(version, toolsDir) {
+    await formcadCli(version, toolsDir);
   },
-  async run(sourcePath, outDir, version) {
+  async run(sourcePath, outDir, version, toolsDir) {
+    const cli = await formcadCli(version, toolsDir);
     // The param check sweeps every range end: the eval already ran it, the gallery only needs the
     // default model.
     const outputs = RAW_OUTPUTS.flatMap((name) => ["-o", join(outDir, name)]);
     await run(
-      [
-        "npx",
-        "-y",
-        `formcad@${version}`,
-        "build",
-        sourcePath,
-        "--no-param-check",
-        "--no-trace",
-        ...outputs,
-        "--view",
-        "iso",
-        "--layout",
-        "single",
-      ],
+      ["node", cli, "build", sourcePath, "--no-param-check", "--no-trace", ...outputs, "--view", "iso", "--layout", "single"],
       outDir,
     );
   },

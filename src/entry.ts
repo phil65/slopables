@@ -6,6 +6,8 @@ import { join } from "node:path";
 export interface EntrySource {
   experiment: string;
   task: string;
+  /** The eval's server id (the formcad version the run used). */
+  server?: string;
   variant: string;
   repeat: number;
   /** The agent and model that wrote it, e.g. `claude-code sonnet`. */
@@ -50,12 +52,15 @@ const FENCE = "---";
 export function parseFrontmatter(text: string): { data: Record<string, unknown>; body: string } {
   const normalized = text.replace(/\r\n/g, "\n");
   if (!normalized.startsWith(`${FENCE}\n`)) return { data: {}, body: normalized.trim() };
-  const end = normalized.indexOf(`\n${FENCE}`, FENCE.length);
-  if (end < 0) throw new Error("frontmatter has no closing ---");
-  const yaml = normalized.slice(FENCE.length + 1, end);
+  // The closing fence is a line of exactly `---`.
+  const close = /^---[ \t]*$/m;
+  const rest = normalized.slice(FENCE.length + 1);
+  const m = close.exec(rest);
+  if (!m) throw new Error("frontmatter has no closing ---");
+  const yaml = rest.slice(0, m.index);
   const data = (Bun.YAML.parse(yaml) ?? {}) as Record<string, unknown>;
   if (typeof data !== "object" || Array.isArray(data)) throw new Error("frontmatter is not a mapping");
-  const body = normalized.slice(end + FENCE.length + 1).trim();
+  const body = rest.slice(m.index + m[0].length).trim();
   return { data, body };
 }
 

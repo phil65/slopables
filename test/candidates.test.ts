@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import {
   defaultKind,
   describeFromReply,
@@ -111,6 +111,11 @@ describe("description from the final reply", () => {
   test("finalReply finds the last message", () => {
     expect(finalReply(answer).startsWith("I built a pin-hinged box")).toBe(true);
     expect(finalReply("Only one message. No more.")).toBe("Only one message. No more.");
+    // No split inside identifiers or abbreviations.
+    expect(finalReply("Here is the gear train. Uses `Math.PI` for pitch, exports v.STEP files.")).toBe(
+      "Here is the gear train. Uses `Math.PI` for pitch, exports v.STEP files.",
+    );
+    expect(finalReply("Reading docs.Here is the gear train.")).toBe("Here is the gear train.");
   });
 
   test("keeps the lead and the parts, drops status, params and complaints", () => {
@@ -153,12 +158,29 @@ describe("runs", () => {
 
   test("the listing groups the two crank-sliders and marks entries already in the library", () => {
     const runs = findRunDirs([join(tmp, "exp")]).map(readRun);
-    const text = formatCandidates(runs, new Map([["exp/machine/haiku/1", "crank-slider"]]), tmp);
+    const text = formatCandidates(runs, new Map([["exp/machine/0.34.1/haiku/1", "crank-slider"]]), tmp);
     expect(text).toContain("4 runs, 2 candidates");
     expect(text).toContain("1. crank-slider press (2 alike: keep the best)");
     expect(text).toContain("[in library: crank-slider]");
     expect(text).toContain("status failed");
     expect(text).toContain("no recipe.json");
+    // The same variant/repeat under another server is another run.
+    const other = formatCandidates(runs, new Map([["exp/machine/0.35.0/haiku/1", "x"]]), tmp);
+    expect(other).not.toContain("[in library");
+  });
+
+  test("a judge without rank prints no rank", () => {
+    const run = readRun(good);
+    run.judge = { ...run.judge!, rank: undefined };
+    const text = formatCandidates([run], new Map(), tmp);
+    expect(text).toContain(" 82  Crank-slider press");
+    expect(text).not.toContain("undefined");
+  });
+
+  test("a relative run path still finds the experiment and its judge", () => {
+    const run = readRun(relative(process.cwd(), good));
+    expect(run.experimentDir).toBe(join(tmp, "exp"));
+    expect(run.judge?.score).toBe(82);
   });
 
   test("entry frontmatter from a run; description from run.json, else the judge", () => {
@@ -170,7 +192,7 @@ describe("runs", () => {
       generator: "formcad@0.34.1",
       license: "",
       added: "2026-12-15",
-      source: { experiment: "exp", task: "machine", variant: "sonnet", repeat: 1, agent: "claude-code sonnet" },
+      source: { experiment: "exp", task: "machine", server: "0.34.1", variant: "sonnet", repeat: 1, agent: "claude-code sonnet" },
       judge: { score: 82, rank: 1, of: 3 },
       checks: { passed: 10, total: 10 },
     });

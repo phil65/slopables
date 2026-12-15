@@ -2,11 +2,11 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build, entryHash } from "../src/build.ts";
+import { build, entryHash, hasOutputs } from "../src/build.ts";
 import { type EntryMeta, loadEntries, parseFrontmatter, serializeEntry, slugify, toMeta } from "../src/entry.ts";
-import { formcad, type Generator } from "../src/generators.ts";
+import { formcad, type Generator, run } from "../src/generators.ts";
 import { SITE_FILES } from "../src/media.ts";
-import { esc, indexHtml, indexJson, summary } from "../src/site.ts";
+import { esc, indexHtml, indexJson, isSafeUrl, markdown, summary } from "../src/site.ts";
 import { readZip, recompressZip, writeZip } from "../src/zip.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "cad-library-site-"));
@@ -38,6 +38,13 @@ describe("entry files", () => {
     expect(body).toBe("A box.\n\nWith a lid.");
   });
 
+  test("the closing fence is a whole line", () => {
+    const { data, body } = parseFrontmatter("---\nname: a\nnote: |\n  ---x\n  more\n---\n\nBody.\n");
+    expect(data).toEqual({ name: "a", note: "---x\nmore\n" });
+    expect(body).toBe("Body.");
+    expect(() => parseFrontmatter("---\nname: a\n----\nBody")).toThrow("no closing ---");
+  });
+
   test("frontmatter needs name and a pinned generator", () => {
     expect(() => toMeta({ generator: "formcad@1" }, "x")).toThrow("`name`");
     expect(() => toMeta({ name: "n", generator: "formcad" }, "x")).toThrow("<tool>@<version>");
@@ -61,6 +68,19 @@ describe("pages", () => {
     const html = indexHtml([]);
     expect(html).toContain("The library is empty so far.");
     expect(JSON.parse(indexJson([], "t"))).toEqual({ format: 1, generated: "t", count: 0, entries: [] });
+  });
+
+  test("links and images only with safe URLs", () => {
+    for (const url of ["https://x.y/a", "http://x", "mailto:a@b.c", "../rel", "#top", "page.html"]) expect(isSafeUrl(url)).toBe(true);
+    for (const url of ["javascript:alert(1)", " JavaScript:x", "java\tscript:x", "data:text/html,x", "vbscript:x", "javascript&#58;x"]) {
+      expect(isSafeUrl(url)).toBe(false);
+    }
+    const html = markdown("[a](javascript:alert(1)) [b](https://ok.example) ![i](data:image/svg+xml,x) <b>raw</b>");
+    expect(html).toContain('<a href="#">a</a>');
+    expect(html).toContain('href="https://ok.example"');
+    expect(html).toContain('src="#"');
+    expect(html).toContain("&lt;b&gt;");
+    expect(html).not.toContain("javascript:");
   });
 
   test("text is escaped and summarised", () => {
@@ -156,6 +176,29 @@ describe("build", () => {
     rmSync(join(entries, "broken"), { recursive: true });
   });
 
+  test("jobs must be a positive integer", async () => {
+    for (const jobs of [0, -1, Number.NaN, 1.5]) {
+      await expect(build({ entriesDir: entries, outDir: out, cacheDir: cache, jobs, log: () => {} })).rejects.toThrow("positive integer");
+    }
+  });
+
+  test("a broken build.json means stale, not a crash", async () => {
+    const calls: string[] = [];
+    const opts = { entriesDir: entries, outDir: out, cacheDir: cache, generators: { formcad: fakeGenerator(calls) }, convert: fakeConvert, log: () => {} };
+    await build(opts);
+    const stamp = join(cache, "alpha", "build.json");
+    const hash = JSON.parse(readFileSync(stamp, "utf8")).hash;
+    expect(hasOutputs(join(cache, "alpha"), hash)).toBe(true);
+    for (const broken of ["{not json", "{}", JSON.stringify({ hash, files: [] }), JSON.stringify({ hash, files: ["gone.webp"] })]) {
+      writeFileSync(stamp, broken);
+      expect(hasOutputs(join(cache, "alpha"), hash)).toBe(false);
+    }
+    writeFileSync(stamp, "{not json");
+    const results = await build(opts);
+    expect(results).toEqual([{ slug: "alpha", cached: false, ms: expect.any(Number) }]);
+    expect(calls).toEqual(["0.34.1:alpha"]);
+  });
+
   test("an unknown generator is an error", async () => {
     addEntry("odd");
     writeFileSync(join(entries, "odd", "entry.md"), serializeEntry({ ...meta, generator: "openscad@2021.01" }, "x"));
@@ -170,6 +213,12 @@ describe("build", () => {
     expect(entryHash(recipe, "formcad@0.34.1", 2)).not.toBe(base);
     expect(entryHash(`${recipe} `, "formcad@0.34.1", 1)).not.toBe(base);
   });
+});
+
+test("run kills a command at its timeout", async () => {
+  const started = performance.now();
+  await expect(run(["node", "-e", "setTimeout(() => {}, 60000)"], tmp, 300)).rejects.toThrow("killed");
+  expect(performance.now() - started).toBeLessThan(5000);
 });
 
 describe("zip", () => {

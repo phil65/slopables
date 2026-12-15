@@ -69,7 +69,9 @@ bun test
 bun run typecheck
 ```
 
-Needs Node (for `npx formcad@<version>`) and `ffmpeg` with libwebp. Per entry the build:
+Needs Node with npm and `ffmpeg` with libwebp. Generators install the pinned version once into
+`.cache/tools/<tool>@<version>/` (formcad: `npm install formcad@<version>`, then its CLI runs with
+`node`); versions no entry uses any more are removed. Per entry the build:
 
 1. Runs the generator: `formcad build recipe.json --no-param-check -o model.glb -o model.step
    -o model.3mf -o still.png -o turntable.apng --view iso --layout single`, with the formcad
@@ -91,7 +93,8 @@ root).
 
 A build takes a few seconds per entry; with no entries it writes an empty gallery. The workflow
 `.github/workflows/gallery.yml` runs tests and the build on every push and pull request, keeps
-`.cache/build` in the Actions cache, and deploys `site/` to Pages from `main`.
+`.cache/build` and `.cache/tools` in the Actions cache, and deploys `site/` to Pages, only from
+`main`.
 
 ## Licenses
 

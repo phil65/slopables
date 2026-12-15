@@ -33,17 +33,17 @@ jobs:
         with:
           path: |
             .cache/build
-            ~/.npm
+            .cache/tools
           key: gallery-${{ hashFiles('entries/**', 'src/**', 'bun.lock') }}
           restore-keys: gallery-
       - run: bun run build
       - uses: actions/upload-pages-artifact@v5.0.0
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: site
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
     permissions:

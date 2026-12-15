@@ -27,9 +27,28 @@ export function esc(text: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
-/** Markdown to HTML with raw HTML escaped (descriptions come from agent replies). */
+const SAFE_SCHEMES = new Set(["http", "https", "mailto"]);
+
+/** A URL is safe with no scheme (relative, `#anchor`) or with http, https or mailto. */
+export function isSafeUrl(url: string): boolean {
+  const decoded = url
+    .replace(/&#x([0-9a-f]+);?/gi, (_, h: string) => String.fromCodePoint(Number.parseInt(h, 16)))
+    .replace(/&#(\d+);?/g, (_, d: string) => String.fromCodePoint(Number(d)))
+    .replace(/&(amp|quot|lt|gt|apos|colon|tab|newline);/gi, (_, n: string) =>
+      ({ amp: "&", quot: '"', lt: "<", gt: ">", apos: "'", colon: ":", tab: "", newline: "" })[n.toLowerCase()] ?? "",
+    )
+    .replace(/[\u0000-\u0020\u007f-\u009f]/g, "");
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(decoded);
+  return !scheme || SAFE_SCHEMES.has(scheme[1]!.toLowerCase());
+}
+
+/**
+ * Markdown to HTML with raw HTML escaped and links and images limited to safe URLs (descriptions
+ * come from agent replies; Bun's renderer keeps `javascript:` and `data:` URLs as they are).
+ */
 export function markdown(text: string): string {
-  return Bun.markdown.html(text, { noHtmlBlocks: true, noHtmlSpans: true });
+  const html = Bun.markdown.html(text, { noHtmlBlocks: true, noHtmlSpans: true });
+  return html.replace(/\b(href|src)="([^"]*)"/g, (all, attr: string, url: string) => (isSafeUrl(url) ? all : `${attr}="#"`));
 }
 
 export function formatBytes(bytes: number): string {
@@ -192,7 +211,7 @@ function provenance(entry: Entry, generatorHomepage: string): string {
   ];
   if (m.source) {
     const s = m.source;
-    rows.push(["Eval run", esc(`${s.experiment} / ${s.task} / ${s.variant} / ${s.repeat}`)]);
+    rows.push(["Eval run", esc([s.experiment, s.task, s.server, s.variant, s.repeat].filter((x) => x !== undefined).join(" / "))]);
     if (s.agent) rows.push(["Agent", esc(s.agent)]);
   }
   if (m.judge) {

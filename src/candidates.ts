@@ -112,7 +112,8 @@ interface Digest {
   agent?: { type?: string; model?: string };
 }
 
-export function readRun(dir: string): Run {
+export function readRun(runDir: string): Run {
+  const dir = resolve(runDir);
   const digest = readJson<Digest>(join(dir, "digest.json"));
   if (!digest) throw new Error(`${dir}: no readable digest.json`);
   // <experiment>/<task>/<server>/<variant>/<repeat>
@@ -252,7 +253,8 @@ export function runShape(run: Run): Shape {
  * marks where a message starts.
  */
 export function finalReply(answer: string): string {
-  const parts = answer.split(/(?<=[.!?:])(?=[A-Z])/);
+  // Only "word." + a word that starts a sentence ("I ", "The"), so `Math.PI` or "v.STEP" stay whole.
+  const parts = answer.split(/(?<=[a-z0-9)`*][.!?:])(?=[A-Z](?:[a-z']|\s))/);
   for (let i = parts.length - 1; i >= 0; i--) {
     if (/^I(?:'ve| have)? (built|designed|made|created) /.test(parts[i]!)) return parts.slice(i).join("").trim();
   }

@@ -5,7 +5,7 @@
  *   bun run import --add <run-dir> [--slug s] [--kind k] [--tags a,b] [--force]
  */
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   defaultKind,
@@ -25,8 +25,9 @@ const shown = (path: string, cwd: string) => {
   return rel.startsWith("..") ? path : rel;
 };
 
-const sourceKey = (s: { experiment: string; task: string; variant: string; repeat: number }) =>
-  `${s.experiment}/${s.task}/${s.variant}/${s.repeat}`;
+/** A run's identity: `<experiment>/<task>/<server>/<variant>/<repeat>`, as its folder path. */
+const sourceKey = (s: { experiment: string; task: string; server?: string; variant: string; repeat: number }) =>
+  `${s.experiment}/${s.task}/${s.server ?? "?"}/${s.variant}/${s.repeat}`;
 
 /** The entry for a run: frontmatter and description, nothing written yet. */
 export function entryFromRun(
@@ -43,6 +44,7 @@ export function entryFromRun(
     source: {
       experiment: run.experiment,
       task: run.task,
+      server: run.server,
       variant: run.variant,
       repeat: run.repeat,
       ...(run.agent ? { agent: run.agent } : {}),
@@ -71,7 +73,8 @@ export function formatCandidates(runs: Run[], inLibrary: Map<string, string>, cw
     const label = members.length > 1 ? ` (${members.length} alike: keep the best)` : "";
     lines.push("", `${i + 1}. ${defaultKind(members[0]!.name)}${label}`);
     for (const run of members) {
-      const judge = run.judge ? `${String(run.judge.score).padStart(3)} #${run.judge.rank}/${run.judge.of}` : "  - unjudged";
+      const rank = run.judge?.rank !== undefined ? ` #${run.judge.rank}/${run.judge.of}` : "";
+      const judge = run.judge ? `${String(run.judge.score).padStart(3)}${rank}` : "  - unjudged";
       const owned = inLibrary.get(sourceKey(run));
       lines.push(
         `   ${judge}  ${run.name}${owned ? `  [in library: ${owned}]` : ""}`,
@@ -83,7 +86,7 @@ export function formatCandidates(runs: Run[], inLibrary: Map<string, string>, cw
 }
 
 function addEntry(runDir: string, options: { slug?: string; kind?: string; tags?: string[]; force: boolean; entriesDir: string }) {
-  const run = readRun(runDir);
+  const run = readRun(resolve(runDir));
   if (!run.recipePath) throw new Error(`${runDir}: no artifacts/recipe.json`);
   if (!isCandidate(run)) console.warn(`warning: the run did not pass every check (${run.checks.passed}/${run.checks.total}, ${run.status})`);
   const slug = options.slug ? slugify(options.slug) : slugify(run.name);

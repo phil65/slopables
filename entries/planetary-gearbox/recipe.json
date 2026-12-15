@@ -1,0 +1,1116 @@
+{
+  "name": "Planetary gearbox",
+  "params": {
+    "m": 1.5,
+    "zSun": 15,
+    "zPlanet": 12,
+    "faceW": 10,
+    "backlash": 0.3,
+    "gz": 0.5,
+    "pinClear": 0.2,
+    "wall": 4,
+    "withCover": 1,
+    "tf": 4,
+    "tc": 5,
+    "tCov": 3,
+    "shaftBelow": 12,
+    "outL": 12,
+    "zRing": "zSun + 2 * zPlanet",
+    "a": "m * (zSun + zPlanet) / 2",
+    "pinD": "0.35 * m * zPlanet",
+    "sunShaftD": "0.35 * m * zSun",
+    "outD": "0.3 * m * zSun",
+    "ringPhase": "if(mod(zPlanet, 2) == 0, 0, 180 / zRing)",
+    "planetPhase": "180 - 180 / zPlanet",
+    "H": "tf + 3 * gz + faceW + tc",
+    "R": "m * zRing / 2 + (addF + 0.25) * m",
+    "S": "2 * (R + wall)",
+    "flank": 20,
+    "addF": 0.9
+  },
+  "paramMeta": {
+    "m": {
+      "min": 1.25,
+      "max": 2,
+      "step": 0.25,
+      "label": "Module"
+    },
+    "zSun": {
+      "min": 12,
+      "max": 18,
+      "step": 3,
+      "integer": true,
+      "label": "Sun teeth"
+    },
+    "zPlanet": {
+      "min": 12,
+      "max": 18,
+      "step": 3,
+      "integer": true,
+      "label": "Planet teeth"
+    },
+    "faceW": {
+      "min": 6,
+      "max": 20,
+      "label": "Face width"
+    },
+    "backlash": {
+      "min": 0.2,
+      "max": 0.5,
+      "label": "Backlash per mesh"
+    },
+    "gz": {
+      "min": 0.3,
+      "max": 1,
+      "label": "Axial gap"
+    },
+    "pinClear": {
+      "min": 0.1,
+      "max": 0.4,
+      "label": "Pin / shaft radial clearance"
+    },
+    "wall": {
+      "min": 3,
+      "max": 8,
+      "label": "Housing wall"
+    },
+    "withCover": {
+      "min": 0,
+      "max": 1,
+      "integer": true,
+      "label": "Cover"
+    },
+    "addF": {
+      "min": 0.75,
+      "max": 0.95,
+      "label": "Addendum factor"
+    },
+    "flank": {
+      "min": 18,
+      "max": 20,
+      "label": "Pressure angle (deg)"
+    }
+  },
+  "requires": [
+    {
+      "condition": "mod(zSun, 3) == 0 and mod(zPlanet, 3) == 0",
+      "message": "sun and planet tooth counts must be multiples of 3 so three equally spaced planets mesh"
+    }
+  ],
+  "components": {
+    "gear": {
+      "params": {
+        "z": 12,
+        "m": 1.5,
+        "b": 10,
+        "bl": 0.3,
+        "pa": 20,
+        "add": 1,
+        "bore": 0,
+        "shaftD": 0,
+        "shaftL": 0,
+        "phase": 0,
+        "rp": "m * z / 2",
+        "ra": "rp + add * m",
+        "rf": "rp - (add + 0.25) * m",
+        "r0": "rf - 0.5 * m",
+        "s": "PI * m / 2 - bl / 2",
+        "rb": "rp * cosd(pa)",
+        "invp": "tand(pa) - pa * PI / 180",
+        "p0": "s / (2 * rp) + invp",
+        "r1": "rb + (ra - rb) * 0.25",
+        "r2": "rb + (ra - rb) * 0.5",
+        "r3": "rb + (ra - rb) * 0.75",
+        "a1": "acosd(rb / r1)",
+        "a2": "acosd(rb / r2)",
+        "a3": "acosd(rb / r3)",
+        "a4": "acosd(rb / ra)",
+        "p1": "p0 - (tand(a1) - a1 * PI / 180)",
+        "p2": "p0 - (tand(a2) - a2 * PI / 180)",
+        "p3": "p0 - (tand(a3) - a3 * PI / 180)",
+        "p4": "p0 - (tand(a4) - a4 * PI / 180)"
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "root",
+          "radius": "rf",
+          "height": "b"
+        },
+        {
+          "op": "extrude",
+          "id": "tooth",
+          "distance": "b",
+          "profile": {
+            "outer": {
+              "kind": "polygon",
+              "points": [
+                [
+                  "r0 * cos(p0)",
+                  "-r0 * sin(p0)"
+                ],
+                [
+                  "rb * cos(p0)",
+                  "-rb * sin(p0)"
+                ],
+                [
+                  "r1 * cos(p1)",
+                  "-r1 * sin(p1)"
+                ],
+                [
+                  "r2 * cos(p2)",
+                  "-r2 * sin(p2)"
+                ],
+                [
+                  "r3 * cos(p3)",
+                  "-r3 * sin(p3)"
+                ],
+                [
+                  "ra * cos(p4)",
+                  "-ra * sin(p4)"
+                ],
+                [
+                  "ra * cos(p4)",
+                  "ra * sin(p4)"
+                ],
+                [
+                  "r3 * cos(p3)",
+                  "r3 * sin(p3)"
+                ],
+                [
+                  "r2 * cos(p2)",
+                  "r2 * sin(p2)"
+                ],
+                [
+                  "r1 * cos(p1)",
+                  "r1 * sin(p1)"
+                ],
+                [
+                  "rb * cos(p0)",
+                  "rb * sin(p0)"
+                ],
+                [
+                  "r0 * cos(p0)",
+                  "r0 * sin(p0)"
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "patternCircular",
+          "id": "teeth",
+          "target": "tooth",
+          "count": "z"
+        },
+        {
+          "op": "union",
+          "id": "toothed",
+          "bodies": [
+            "root",
+            "teeth"
+          ],
+          "expect": {
+            "size": [
+              null,
+              null,
+              "b"
+            ],
+            "solids": 1,
+            "volume": {
+              "approx": "PI * rp * rp * b",
+              "tol": "12%"
+            }
+          }
+        },
+        {
+          "op": "cylinder",
+          "id": "shaft",
+          "radius": "shaftD / 2",
+          "height": "shaftL + 0.5",
+          "origin": [
+            0,
+            0,
+            "-shaftL"
+          ],
+          "when": "shaftL > 0"
+        },
+        {
+          "op": "union",
+          "id": "withShaft",
+          "bodies": [
+            "toothed",
+            "shaft"
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "boreCut",
+          "radius": "bore / 2",
+          "height": "b + 2",
+          "origin": [
+            0,
+            0,
+            -1
+          ],
+          "when": "bore > 0"
+        },
+        {
+          "op": "subtract",
+          "id": "bored",
+          "target": "withShaft",
+          "tool": "boreCut"
+        },
+        {
+          "op": "rotate",
+          "id": "phased",
+          "target": "bored",
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "angleDeg": "phase"
+        },
+        {
+          "op": "style",
+          "id": "gear",
+          "target": "phased",
+          "name": "Gear"
+        }
+      ],
+      "anchors": {
+        "base": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "housing": {
+      "params": {
+        "m": 1.5,
+        "zr": 39,
+        "bl": 0.3,
+        "pa": 20,
+        "add": 1,
+        "R": 31,
+        "wall": 4,
+        "tf": 4,
+        "H": 20.5,
+        "zoneH": 11,
+        "gz": 0.5,
+        "faceW": 10,
+        "phase": 0,
+        "shaftHoleD": 8,
+        "cr": 6,
+        "rpR": "m * zr / 2",
+        "rbR": "rpR * cosd(pa)",
+        "rt": "max(rpR - add * m, rbR + 0.02 * m)",
+        "rr": "R + 0.5 * m",
+        "e": "PI * m / 2 + bl / 2",
+        "invp": "tand(pa) - pa * PI / 180",
+        "q1": "rt + (R - rt) * 0.25",
+        "q2": "rt + (R - rt) * 0.5",
+        "q3": "rt + (R - rt) * 0.75",
+        "b0": "acosd(rbR / rt)",
+        "b1": "acosd(rbR / q1)",
+        "b2": "acosd(rbR / q2)",
+        "b3": "acosd(rbR / q3)",
+        "b4": "acosd(rbR / R)",
+        "t0": "PI / zr - (e / (2 * rpR) + invp - (tand(b0) - b0 * PI / 180))",
+        "t1": "PI / zr - (e / (2 * rpR) + invp - (tand(b1) - b1 * PI / 180))",
+        "t2": "PI / zr - (e / (2 * rpR) + invp - (tand(b2) - b2 * PI / 180))",
+        "t3": "PI / zr - (e / (2 * rpR) + invp - (tand(b3) - b3 * PI / 180))",
+        "t4": "PI / zr - (e / (2 * rpR) + invp - (tand(b4) - b4 * PI / 180))",
+        "S": "2 * (R + wall)",
+        "p": "S / 2 - cr"
+      },
+      "steps": [
+        {
+          "op": "extrude",
+          "id": "block",
+          "distance": "H",
+          "profile": {
+            "outer": {
+              "kind": "roundedRect",
+              "width": "S",
+              "height": "S",
+              "radius": "cr"
+            }
+          }
+        },
+        {
+          "op": "fillet",
+          "id": "eased",
+          "target": "block",
+          "edges": "bottom",
+          "radius": 1
+        },
+        {
+          "op": "cylinder",
+          "id": "boreCut",
+          "radius": "R",
+          "height": "H",
+          "origin": [
+            0,
+            0,
+            "tf"
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "cup",
+          "target": "eased",
+          "tool": "boreCut"
+        },
+        {
+          "op": "extrude",
+          "id": "rtooth",
+          "distance": "zoneH",
+          "profile": {
+            "plane": {
+              "origin": [
+                0,
+                0,
+                "tf - 0.01"
+              ],
+              "x": [
+                1,
+                0,
+                0
+              ],
+              "y": [
+                0,
+                1,
+                0
+              ]
+            },
+            "outer": {
+              "kind": "polygon",
+              "points": [
+                [
+                  "rt * cos(t0)",
+                  "-rt * sin(t0)"
+                ],
+                [
+                  "q1 * cos(t1)",
+                  "-q1 * sin(t1)"
+                ],
+                [
+                  "q2 * cos(t2)",
+                  "-q2 * sin(t2)"
+                ],
+                [
+                  "q3 * cos(t3)",
+                  "-q3 * sin(t3)"
+                ],
+                [
+                  "R * cos(t4)",
+                  "-R * sin(t4)"
+                ],
+                [
+                  "rr * cos(t4)",
+                  "-rr * sin(t4)"
+                ],
+                [
+                  "rr * cos(t4)",
+                  "rr * sin(t4)"
+                ],
+                [
+                  "R * cos(t4)",
+                  "R * sin(t4)"
+                ],
+                [
+                  "q3 * cos(t3)",
+                  "q3 * sin(t3)"
+                ],
+                [
+                  "q2 * cos(t2)",
+                  "q2 * sin(t2)"
+                ],
+                [
+                  "q1 * cos(t1)",
+                  "q1 * sin(t1)"
+                ],
+                [
+                  "rt * cos(t0)",
+                  "rt * sin(t0)"
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "patternCircular",
+          "id": "rteeth",
+          "target": "rtooth",
+          "count": "zr"
+        },
+        {
+          "op": "rotate",
+          "id": "rteethPhased",
+          "target": "rteeth",
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "angleDeg": "phase"
+        },
+        {
+          "op": "union",
+          "id": "ringed",
+          "bodies": [
+            "cup",
+            "rteethPhased"
+          ],
+          "expect": {
+            "solids": 1,
+            "size": [
+              "S",
+              "S",
+              "H"
+            ]
+          }
+        },
+        {
+          "op": "hole",
+          "id": "shaftHole",
+          "target": "ringed",
+          "face": "bottom",
+          "at": [
+            0,
+            0
+          ],
+          "diameter": "shaftHoleD"
+        },
+        {
+          "op": "hole",
+          "id": "tapped",
+          "target": "shaftHole",
+          "face": "top",
+          "diameter": 2.5,
+          "depth": 8,
+          "at": [
+            [
+              "p",
+              "p"
+            ],
+            [
+              "-p",
+              "p"
+            ],
+            [
+              "-p",
+              "-p"
+            ],
+            [
+              "p",
+              "-p"
+            ]
+          ]
+        },
+        {
+          "op": "style",
+          "id": "housing",
+          "target": "tapped",
+          "name": "Housing / ring gear",
+          "color": "#64748b"
+        }
+      ],
+      "anchors": {
+        "sunSeat": {
+          "at": [
+            0,
+            0,
+            "tf + gz"
+          ],
+          "dir": [
+            0,
+            0,
+            1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        },
+        "carrierSeat": {
+          "at": [
+            0,
+            0,
+            "tf + 2 * gz + faceW"
+          ],
+          "dir": [
+            0,
+            0,
+            1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        },
+        "rim": {
+          "at": [
+            0,
+            0,
+            "H"
+          ],
+          "dir": [
+            0,
+            0,
+            1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "carrier": {
+      "params": {
+        "a": 20,
+        "pinD": 6,
+        "b": 10,
+        "gz": 0.5,
+        "tc": 5,
+        "outD": 6,
+        "outL": 12,
+        "rc": "a + pinD / 2 + 2.5",
+        "rh": "(outD / 2 + rc) / 2",
+        "dL": "rc - outD / 2 - 5",
+        "pinL": "b + gz"
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "plate",
+          "radius": "rc",
+          "height": "tc"
+        },
+        {
+          "op": "cylinder",
+          "id": "pin",
+          "radius": "pinD / 2",
+          "height": "pinL + 0.5",
+          "origin": [
+            "a",
+            0,
+            "-pinL"
+          ]
+        },
+        {
+          "op": "patternCircular",
+          "id": "pins",
+          "target": "pin",
+          "count": 3
+        },
+        {
+          "op": "cylinder",
+          "id": "out",
+          "radius": "outD / 2",
+          "height": "outL + 0.5",
+          "origin": [
+            0,
+            0,
+            "tc - 0.5"
+          ]
+        },
+        {
+          "op": "union",
+          "id": "joined",
+          "bodies": [
+            "plate",
+            "pins",
+            "out"
+          ],
+          "expect": {
+            "size": [
+              "2 * rc",
+              "2 * rc",
+              "pinL + tc + outL"
+            ],
+            "min": [
+              null,
+              null,
+              "-pinL"
+            ],
+            "solids": 1
+          }
+        },
+        {
+          "op": "hole",
+          "id": "lightened",
+          "target": "joined",
+          "repeat": 3,
+          "diameter": "dL",
+          "at": [
+            "rh * cosd(60 + 120 * $i)",
+            "rh * sind(60 + 120 * $i)",
+            "tc"
+          ]
+        },
+        {
+          "op": "box",
+          "id": "flatCut",
+          "size": [
+            "outD",
+            "2 * outD",
+            "outL"
+          ],
+          "origin": [
+            "0.3 * outD",
+            "-outD",
+            "tc + 3"
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "dShaft",
+          "target": "lightened",
+          "tool": "flatCut"
+        },
+        {
+          "op": "chamfer",
+          "id": "eased",
+          "target": "dShaft",
+          "edges": "top",
+          "distance": 0.5
+        },
+        {
+          "op": "style",
+          "id": "carrier",
+          "target": "eased",
+          "name": "Planet carrier",
+          "color": "#d97706"
+        }
+      ],
+      "anchors": {
+        "bottom": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        },
+        "seat": {
+          "at": [
+            "a",
+            0,
+            "-pinL"
+          ],
+          "dir": [
+            0,
+            0,
+            1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "cover": {
+      "params": {
+        "S": 70,
+        "cr": 6,
+        "t": 3,
+        "holeD": 7,
+        "p": "S / 2 - cr"
+      },
+      "steps": [
+        {
+          "op": "extrude",
+          "id": "plate",
+          "distance": "t",
+          "profile": {
+            "outer": {
+              "kind": "roundedRect",
+              "width": "S",
+              "height": "S",
+              "radius": "cr"
+            }
+          }
+        },
+        {
+          "op": "chamfer",
+          "id": "eased",
+          "target": "plate",
+          "edges": "top",
+          "distance": 0.8
+        },
+        {
+          "op": "hole",
+          "id": "shaftHole",
+          "target": "eased",
+          "face": "top",
+          "at": [
+            0,
+            0
+          ],
+          "diameter": "holeD"
+        },
+        {
+          "op": "hole",
+          "id": "screws",
+          "target": "shaftHole",
+          "face": "top",
+          "size": "M3",
+          "countersink": true,
+          "at": [
+            [
+              "p",
+              "p"
+            ],
+            [
+              "-p",
+              "p"
+            ],
+            [
+              "-p",
+              "-p"
+            ],
+            [
+              "p",
+              "-p"
+            ]
+          ]
+        },
+        {
+          "op": "style",
+          "id": "cover",
+          "target": "screws",
+          "name": "Cover",
+          "color": "#94a3b8"
+        }
+      ],
+      "anchors": {
+        "bottom": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "use",
+      "id": "housing",
+      "component": "housing",
+      "params": {
+        "m": "m",
+        "zr": "zRing",
+        "bl": "backlash",
+        "pa": "flank",
+        "add": "addF",
+        "R": "R",
+        "wall": "wall",
+        "tf": "tf",
+        "H": "H",
+        "zoneH": "2 * gz + faceW + 0.01",
+        "gz": "gz",
+        "faceW": "faceW",
+        "phase": "ringPhase",
+        "shaftHoleD": "sunShaftD + 2 * pinClear"
+      },
+      "expect": {
+        "size": [
+          "S",
+          "S",
+          "H"
+        ],
+        "min": [
+          "-S / 2",
+          "-S / 2",
+          0
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "sunPart",
+      "component": "gear",
+      "name": "Sun gear",
+      "params": {
+        "z": "zSun",
+        "m": "m",
+        "b": "faceW",
+        "bl": "backlash",
+        "pa": "flank",
+        "add": "addF",
+        "shaftD": "sunShaftD",
+        "shaftL": "tf + gz + shaftBelow"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "sun",
+      "target": "sunPart",
+      "anchor": "base",
+      "to": "housing.sunSeat",
+      "expect": {
+        "size": [
+          null,
+          null,
+          "faceW + tf + gz + shaftBelow"
+        ],
+        "min": [
+          null,
+          null,
+          "-shaftBelow"
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "carrierPart",
+      "component": "carrier",
+      "params": {
+        "a": "a",
+        "pinD": "pinD",
+        "b": "faceW",
+        "gz": "gz",
+        "tc": "tc",
+        "outD": "outD",
+        "outL": "outL"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "carrier",
+      "target": "carrierPart",
+      "anchor": "bottom",
+      "to": "housing.carrierSeat",
+      "expect": {
+        "min": [
+          null,
+          null,
+          "tf + gz"
+        ],
+        "size": [
+          null,
+          null,
+          "faceW + gz + tc + outL"
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "planetPart",
+      "component": "gear",
+      "name": "Planet gear",
+      "params": {
+        "z": "zPlanet",
+        "m": "m",
+        "b": "faceW",
+        "bl": "backlash",
+        "pa": "flank",
+        "add": "addF",
+        "bore": "pinD + 2 * pinClear",
+        "phase": "planetPhase"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "planet1",
+      "target": "planetPart",
+      "anchor": "base",
+      "to": "carrier.seat"
+    },
+    {
+      "op": "patternCircular",
+      "id": "planets",
+      "target": "planet1",
+      "count": 3,
+      "expect": {
+        "min": [
+          null,
+          null,
+          "tf + gz"
+        ],
+        "size": [
+          null,
+          null,
+          "faceW"
+        ]
+      }
+    },
+    {
+      "op": "group",
+      "id": "outputStage",
+      "members": [
+        "carrier",
+        "planets"
+      ],
+      "name": "Carrier with planets"
+    },
+    {
+      "op": "use",
+      "id": "coverPart",
+      "component": "cover",
+      "when": "withCover",
+      "params": {
+        "S": "S",
+        "t": "tCov",
+        "holeD": "outD + 2 * pinClear"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "cover",
+      "target": "coverPart",
+      "anchor": "bottom",
+      "to": "housing.rim",
+      "expect": {
+        "size": [
+          "S",
+          "S",
+          "tCov"
+        ],
+        "min": [
+          "-S / 2",
+          "-S / 2",
+          "H"
+        ]
+      }
+    }
+  ],
+  "outputs": [
+    "housing",
+    "sun",
+    "outputStage",
+    "cover"
+  ],
+  "checks": [
+    {
+      "clearance": [
+        "sun",
+        "planets"
+      ],
+      "min": 0.03,
+      "label": "sun/planet mesh"
+    },
+    {
+      "clearance": [
+        "planets",
+        "housing"
+      ],
+      "min": 0.03,
+      "label": "planet/ring mesh"
+    },
+    {
+      "clearance": [
+        "planets",
+        "carrier"
+      ],
+      "min": "min(gz, pinClear) - 0.05",
+      "max": "min(gz, pinClear) + 0.05",
+      "label": "planets on pins"
+    },
+    {
+      "clearance": [
+        "sun",
+        "housing"
+      ],
+      "min": "min(gz, pinClear) - 0.05",
+      "max": "min(gz, pinClear) + 0.05",
+      "label": "sun shaft in floor"
+    },
+    {
+      "clearance": [
+        "sun",
+        "carrier"
+      ],
+      "min": "gz - 0.05",
+      "label": "sun below carrier"
+    },
+    {
+      "clearance": [
+        "carrier",
+        "housing"
+      ],
+      "min": "gz - 0.05",
+      "max": "gz + 0.05",
+      "label": "carrier over ring teeth"
+    },
+    {
+      "clearance": [
+        "carrier",
+        "cover"
+      ],
+      "min": "min(gz, pinClear) - 0.05",
+      "max": "min(gz, pinClear) + 0.05",
+      "label": "output shaft in cover"
+    },
+    {
+      "touching": [
+        "cover",
+        "housing"
+      ],
+      "label": "cover on rim"
+    },
+    {
+      "minWall": "housing",
+      "min": "min(1.2, 0.9 * m)",
+      "label": "housing walls and ring tooth tips"
+    },
+    {
+      "minWall": "carrier",
+      "min": 1.2,
+      "label": "carrier spokes"
+    },
+    {
+      "minWall": "planets",
+      "min": "0.5 * m",
+      "label": "planet tooth tips and bore wall"
+    },
+    {
+      "minWall": "sun",
+      "min": "0.5 * m",
+      "label": "sun tooth tips"
+    }
+  ]
+}

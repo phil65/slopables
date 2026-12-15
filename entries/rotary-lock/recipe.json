@@ -1,0 +1,510 @@
+{
+  "name": "rotary-lock",
+  "params": {
+    "Ro": 30,
+    "H": 20,
+    "wall": 3,
+    "floor": 3,
+    "Rp": 6,
+    "clr": 0.25,
+    "N": 8,
+    "withCap": 1,
+    "Rd": "Ro - wall - 1",
+    "Hd": "H - floor - 0.5",
+    "zL": "floor + Hd / 2"
+  },
+  "paramMeta": {
+    "Ro": {
+      "min": 22,
+      "max": 40,
+      "step": 1,
+      "label": "Housing radius"
+    },
+    "H": {
+      "min": 14,
+      "max": 30,
+      "step": 1,
+      "label": "Housing height"
+    },
+    "wall": {
+      "min": 2,
+      "max": 4,
+      "step": 0.5,
+      "label": "Wall"
+    },
+    "floor": {
+      "min": 2,
+      "max": 4,
+      "step": 0.5,
+      "label": "Floor"
+    },
+    "Rp": {
+      "min": 4,
+      "max": 9,
+      "step": 0.5,
+      "label": "Spindle radius"
+    },
+    "clr": {
+      "min": 0.15,
+      "max": 0.4,
+      "step": 0.05,
+      "label": "Moving clearance"
+    },
+    "N": {
+      "min": 6,
+      "max": 12,
+      "integer": true,
+      "label": "Detent slots"
+    },
+    "withCap": {
+      "min": 0,
+      "max": 1,
+      "integer": true,
+      "label": "Cap"
+    }
+  },
+  "requires": [
+    {
+      "condition": "Rp + clr + 3 <= Rd",
+      "message": "the dial ring between spindle and rim would be thinner than 3 mm"
+    }
+  ],
+  "components": {
+    "housing": {
+      "params": {
+        "Ro": 30,
+        "H": 20,
+        "wall": 3,
+        "floor": 3,
+        "Rp": 6,
+        "zL": 11.5,
+        "bore": 2.25,
+        "spindleTop": 4
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "outer",
+          "radius": "Ro",
+          "height": "H"
+        },
+        {
+          "op": "cylinder",
+          "id": "cavity",
+          "radius": "Ro - wall",
+          "height": "H - floor",
+          "origin": [
+            0,
+            0,
+            "floor"
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "shell",
+          "target": "outer",
+          "tool": "cavity"
+        },
+        {
+          "op": "cylinder",
+          "id": "spindle",
+          "radius": "Rp",
+          "height": "H + spindleTop"
+        },
+        {
+          "op": "union",
+          "id": "body",
+          "bodies": [
+            "shell",
+            "spindle"
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "boreCut",
+          "radius": "bore",
+          "height": "wall + 2",
+          "axis": "x",
+          "origin": [
+            "Ro - wall - 1",
+            0,
+            "zL"
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "housingBody",
+          "target": "body",
+          "tool": "boreCut",
+          "expect": {
+            "size": [
+              "2 * Ro",
+              "2 * Ro",
+              "H + spindleTop"
+            ],
+            "min": [
+              "-Ro",
+              "-Ro",
+              0
+            ]
+          }
+        }
+      ],
+      "anchors": {
+        "lidSeat": {
+          "at": [
+            0,
+            0,
+            "H"
+          ],
+          "dir": [
+            0,
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "dial": {
+      "params": {
+        "Rd": 17,
+        "Hd": 16.5,
+        "Rp": 6,
+        "clr": 0.25,
+        "nd": 4,
+        "slotW": 4.5,
+        "N": 8
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "disc",
+          "radius": "Rd",
+          "height": "Hd"
+        },
+        {
+          "op": "cylinder",
+          "id": "axleCut",
+          "radius": "Rp + clr",
+          "height": "Hd + 2",
+          "origin": [
+            0,
+            0,
+            -1
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "bored",
+          "target": "disc",
+          "tool": "axleCut"
+        },
+        {
+          "op": "box",
+          "id": "slot",
+          "size": [
+            "nd + 2",
+            "slotW",
+            "Hd + 2"
+          ],
+          "origin": [
+            "Rd - nd",
+            0,
+            -1
+          ],
+          "center": [
+            false,
+            true,
+            false
+          ]
+        },
+        {
+          "op": "patternCircular",
+          "id": "slots",
+          "target": "slot",
+          "count": "N"
+        },
+        {
+          "op": "subtract",
+          "id": "dialBody",
+          "target": "bored",
+          "tool": "slots",
+          "expect": {
+            "size": [
+              null,
+              null,
+              "Hd"
+            ],
+            "min": [
+              null,
+              null,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    "latch": {
+      "params": {
+        "x0": 14,
+        "x1": 33,
+        "rl": 2,
+        "hr": 4
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "pin",
+          "radius": "rl",
+          "height": "x1 - x0 + 0.5",
+          "axis": "x",
+          "origin": [
+            "x0",
+            0,
+            0
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "head",
+          "radius": "hr",
+          "height": 3,
+          "axis": "x",
+          "origin": [
+            "x1",
+            0,
+            0
+          ]
+        },
+        {
+          "op": "union",
+          "id": "latchBody",
+          "bodies": [
+            "pin",
+            "head"
+          ],
+          "expect": {
+            "solids": 1
+          }
+        },
+        {
+          "op": "style",
+          "id": "latchPart",
+          "target": "latchBody",
+          "name": "Latch",
+          "color": "#b45309"
+        }
+      ]
+    },
+    "cap": {
+      "params": {
+        "Ro": 30,
+        "thick": 3,
+        "bore": 6.25
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "disc",
+          "radius": "Ro",
+          "height": "thick"
+        },
+        {
+          "op": "cylinder",
+          "id": "boreCut",
+          "radius": "bore",
+          "height": "thick + 2",
+          "origin": [
+            0,
+            0,
+            -1
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "capBody",
+          "target": "disc",
+          "tool": "boreCut",
+          "expect": {
+            "size": [
+              "2 * Ro",
+              "2 * Ro",
+              "thick"
+            ]
+          }
+        }
+      ],
+      "anchors": {
+        "seat": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "use",
+      "id": "housing",
+      "component": "housing",
+      "params": {
+        "Ro": "Ro",
+        "H": "H",
+        "wall": "wall",
+        "floor": "floor",
+        "Rp": "Rp",
+        "zL": "zL",
+        "bore": "2 + clr"
+      }
+    },
+    {
+      "op": "use",
+      "id": "dial",
+      "component": "dial",
+      "params": {
+        "Rd": "Rd",
+        "Hd": "Hd",
+        "Rp": "Rp",
+        "clr": "clr",
+        "nd": 4,
+        "slotW": "4 + 2 * clr",
+        "N": "N"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "dialAt",
+      "target": "dial",
+      "offset": [
+        0,
+        0,
+        "floor"
+      ]
+    },
+    {
+      "op": "use",
+      "id": "latch",
+      "component": "latch",
+      "params": {
+        "x0": "Rd - 3",
+        "x1": "Ro + 3"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "latchAt",
+      "target": "latch",
+      "offset": [
+        0,
+        0,
+        "zL"
+      ]
+    },
+    {
+      "op": "use",
+      "id": "cap",
+      "component": "cap",
+      "params": {
+        "Ro": "Ro",
+        "bore": "Rp + clr"
+      },
+      "when": "withCap"
+    },
+    {
+      "op": "attach",
+      "id": "capOn",
+      "target": "cap",
+      "anchor": "seat",
+      "to": "housing.lidSeat",
+      "when": "withCap"
+    },
+    {
+      "op": "group",
+      "id": "housingGroup",
+      "members": [
+        "housing",
+        "capOn"
+      ],
+      "name": "Housing with cap"
+    },
+    {
+      "op": "group",
+      "id": "moving",
+      "members": [
+        "dialAt",
+        "latchAt"
+      ],
+      "name": "Dial and latch"
+    }
+  ],
+  "outputs": [
+    "housingGroup",
+    "moving"
+  ],
+  "checks": [
+    {
+      "touching": [
+        "dialAt",
+        "housing"
+      ],
+      "label": "dial rests on floor"
+    },
+    {
+      "clearance": [
+        "latchAt",
+        "housing"
+      ],
+      "min": "clr - 0.05",
+      "max": "clr + 0.05",
+      "label": "latch slides in bore"
+    },
+    {
+      "clearance": [
+        "latchAt",
+        "dialAt"
+      ],
+      "min": "clr - 0.05",
+      "max": "clr + 0.05",
+      "label": "latch in slot"
+    },
+    {
+      "clearance": [
+        "dialAt",
+        "capOn"
+      ],
+      "min": 0.45,
+      "max": 0.55,
+      "label": "dial under cap"
+    },
+    {
+      "touching": [
+        "capOn",
+        "housing"
+      ],
+      "label": "cap on rim"
+    },
+    {
+      "minWall": "housing",
+      "min": 1.8,
+      "label": "housing wall"
+    },
+    {
+      "minWall": "dialAt",
+      "min": 2,
+      "label": "dial teeth"
+    },
+    {
+      "minWall": "capOn",
+      "min": 2.5,
+      "label": "cap"
+    }
+  ]
+}

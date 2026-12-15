@@ -1,0 +1,792 @@
+{
+  "name": "crank-slider",
+  "params": {
+    "motion": 40,
+    "crankR": 12,
+    "rodL": 60,
+    "rodW": 10,
+    "blockL": 20,
+    "blockW": 14,
+    "sliderH": 28,
+    "guideGap": 0.4,
+    "boreClr": 0.25,
+    "pinR": 3,
+    "shaftR": 4,
+    "pillarR": 9,
+    "baseT": 5,
+    "armT": 6,
+    "armGap": 1,
+    "rodGap": 2,
+    "rodT": 6,
+    "railT": 4,
+    "railH": 12,
+    "railExt": 12,
+    "slideZ0": "baseT + guideGap",
+    "slideTop": "slideZ0 + sliderH",
+    "zArm": "slideTop + armGap",
+    "zRod": "zArm + armT + rodGap",
+    "rodTop": "zRod + rodT",
+    "pinH": "rodTop - slideTop",
+    "pillarH": "zArm - baseT - 3",
+    "baseL": "rodL + crankR + blockL + 40",
+    "railX0": "max(pillarR + 3, rodL - crankR - blockL / 2 - railExt)",
+    "railX1": "rodL + crankR + blockL / 2 + railExt",
+    "railY": "blockW / 2 + guideGap + railT / 2",
+    "slideX": "crankR * cosd(motion) + sqrt(pow(rodL, 2) - pow(crankR * sind(motion), 2))"
+  },
+  "paramMeta": {
+    "motion": {
+      "min": 0,
+      "max": 360,
+      "step": 1,
+      "label": "Crank angle (deg)"
+    },
+    "crankR": {
+      "min": 8,
+      "max": 16,
+      "label": "Crank radius"
+    },
+    "rodL": {
+      "min": 45,
+      "max": 80,
+      "label": "Rod length"
+    },
+    "rodW": {
+      "min": 10,
+      "max": 14,
+      "label": "Rod width"
+    },
+    "blockL": {
+      "min": 16,
+      "max": 26,
+      "label": "Slider length"
+    },
+    "blockW": {
+      "min": 10,
+      "max": 20,
+      "label": "Slider width"
+    },
+    "sliderH": {
+      "min": 22,
+      "max": 30,
+      "label": "Slider height"
+    },
+    "guideGap": {
+      "min": 0.25,
+      "max": 0.8,
+      "label": "Guide clearance"
+    },
+    "boreClr": {
+      "min": 0.15,
+      "max": 0.4,
+      "label": "Bearing clearance"
+    }
+  },
+  "requires": [
+    {
+      "condition": "rodL >= 2 * crankR",
+      "message": "the rod must be at least twice the crank radius"
+    },
+    {
+      "condition": "rodW / 2 >= pinR + boreClr + 1.5",
+      "message": "the rod ends are too thin around the pin bores"
+    },
+    {
+      "condition": "rodL - crankR - blockL / 2 > pillarR + 2",
+      "message": "the slider would run into the crank pillar"
+    }
+  ],
+  "components": {
+    "rail": {
+      "params": {
+        "x0": 12,
+        "x1": 94,
+        "yc": 9.4,
+        "railT": 4,
+        "railH": 12,
+        "baseT": 5
+      },
+      "steps": [
+        {
+          "op": "box",
+          "id": "bar",
+          "size": [
+            "x1 - x0",
+            "railT",
+            "railH"
+          ],
+          "origin": [
+            "x0",
+            "yc - railT / 2",
+            "baseT"
+          ]
+        },
+        {
+          "op": "style",
+          "id": "railStyle",
+          "target": "bar",
+          "name": "Guide rail",
+          "color": "#64748b"
+        }
+      ]
+    },
+    "pin": {
+      "params": {
+        "pinR": 3,
+        "pinH": 15
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "body",
+          "radius": "pinR",
+          "height": "pinH",
+          "origin": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "op": "style",
+          "id": "pinStyle",
+          "target": "body",
+          "name": "Wrist pin",
+          "color": "#f59e0b"
+        }
+      ],
+      "anchors": {
+        "foot": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ]
+        }
+      }
+    },
+    "slider": {
+      "params": {
+        "xs": 60,
+        "z0": 5.4,
+        "blockL": 20,
+        "blockW": 14,
+        "sliderH": 28
+      },
+      "steps": [
+        {
+          "op": "box",
+          "id": "block",
+          "size": [
+            "blockL",
+            "blockW",
+            "sliderH"
+          ],
+          "origin": [
+            "xs",
+            0,
+            "z0"
+          ],
+          "center": [
+            true,
+            true,
+            false
+          ],
+          "expect": {
+            "size": [
+              "blockL",
+              "blockW",
+              "sliderH"
+            ],
+            "min": [
+              "xs - blockL / 2",
+              "-blockW / 2",
+              "z0"
+            ],
+            "solids": 1
+          }
+        },
+        {
+          "op": "style",
+          "id": "slideStyle",
+          "target": "block",
+          "name": "Slider",
+          "color": "#16a34a"
+        }
+      ],
+      "anchors": {
+        "wrist": {
+          "at": [
+            "xs",
+            0,
+            "z0 + sliderH"
+          ],
+          "dir": [
+            0,
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "crank": {
+      "params": {
+        "theta": 0,
+        "crankR": 12,
+        "pinR": 3,
+        "shaftR": 4,
+        "shaftZ0": 5.4,
+        "zArm": 34.4,
+        "armT": 6,
+        "rodTop": 48.4
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "shaft",
+          "radius": "shaftR",
+          "height": "zArm + armT - shaftZ0",
+          "origin": [
+            0,
+            0,
+            "shaftZ0"
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "hub",
+          "radius": 6,
+          "height": "armT",
+          "origin": [
+            0,
+            0,
+            "zArm"
+          ]
+        },
+        {
+          "op": "box",
+          "id": "armRaw",
+          "size": [
+            "crankR",
+            8,
+            "armT"
+          ],
+          "origin": [
+            0,
+            -4,
+            "zArm"
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "pinRaw",
+          "radius": "pinR",
+          "height": "rodTop - (zArm + armT - 0.5)",
+          "origin": [
+            "crankR",
+            0,
+            "zArm + armT - 0.5"
+          ]
+        },
+        {
+          "op": "union",
+          "id": "crankU",
+          "bodies": [
+            "shaft",
+            "hub",
+            "armRaw",
+            "pinRaw"
+          ],
+          "expect": {
+            "solids": 1,
+            "min": [
+              null,
+              null,
+              "shaftZ0"
+            ]
+          }
+        },
+        {
+          "op": "rotate",
+          "id": "crankRot",
+          "target": "crankU",
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "angleDeg": "theta"
+        },
+        {
+          "op": "style",
+          "id": "crankStyle",
+          "target": "crankRot",
+          "name": "Crank",
+          "color": "#dc2626"
+        }
+      ]
+    },
+    "rod": {
+      "params": {
+        "cx": 12,
+        "cy": 0,
+        "sx": 60,
+        "zRod": 42.4,
+        "rodT": 6,
+        "rodW": 10,
+        "pinR": 3,
+        "boreClr": 0.25,
+        "d": "sqrt(pow(sx - cx, 2) + pow(cy, 2))",
+        "phi": "atan2d(-cy, sx - cx)",
+        "mx": "(cx + sx) / 2",
+        "my": "cy / 2"
+      },
+      "steps": [
+        {
+          "op": "box",
+          "id": "bar",
+          "size": [
+            "d + rodW",
+            "rodW",
+            "rodT"
+          ],
+          "origin": [
+            0,
+            0,
+            "zRod"
+          ],
+          "center": [
+            true,
+            true,
+            false
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "boreBig",
+          "radius": "pinR + boreClr",
+          "height": "rodT + 2",
+          "origin": [
+            "-d / 2",
+            0,
+            "zRod - 1"
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "boreSmall",
+          "radius": "pinR + boreClr",
+          "height": "rodT + 2",
+          "origin": [
+            "d / 2",
+            0,
+            "zRod - 1"
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "barCut",
+          "target": "bar",
+          "tool": [
+            "boreBig",
+            "boreSmall"
+          ]
+        },
+        {
+          "op": "rotate",
+          "id": "barRot",
+          "target": "barCut",
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "angleDeg": "phi"
+        },
+        {
+          "op": "translate",
+          "id": "barPlaced",
+          "target": "barRot",
+          "offset": [
+            "mx",
+            "my",
+            0
+          ],
+          "expect": {
+            "solids": 1,
+            "min": [
+              null,
+              null,
+              "zRod"
+            ]
+          }
+        },
+        {
+          "op": "style",
+          "id": "rodStyle",
+          "target": "barPlaced",
+          "name": "Connecting rod",
+          "color": "#2563eb"
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "box",
+      "id": "baseRaw",
+      "size": [
+        "baseL",
+        40,
+        "baseT"
+      ],
+      "origin": [
+        -25,
+        -20,
+        0
+      ]
+    },
+    {
+      "op": "fillet",
+      "id": "baseEdges",
+      "target": "baseRaw",
+      "edges": "vertical",
+      "radius": 3
+    },
+    {
+      "op": "cylinder",
+      "id": "holeCutRaw",
+      "radius": 2.25,
+      "height": 20,
+      "origin": [
+        -17,
+        -15,
+        -5
+      ]
+    },
+    {
+      "op": "patternLinear",
+      "id": "holeCuts",
+      "target": "holeCutRaw",
+      "count": 2,
+      "step": [
+        "baseL - 16",
+        0,
+        0
+      ],
+      "count2": 2,
+      "step2": [
+        0,
+        30,
+        0
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "base",
+      "target": "baseEdges",
+      "tool": "holeCuts",
+      "expect": {
+        "solids": 1,
+        "size": [
+          "baseL",
+          40,
+          "baseT"
+        ],
+        "min": [
+          -25,
+          -20,
+          0
+        ]
+      }
+    },
+    {
+      "op": "cylinder",
+      "id": "pillarRaw",
+      "radius": "pillarR",
+      "height": "pillarH",
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "pillarBore",
+      "radius": "shaftR + boreClr",
+      "height": "pillarH + 2",
+      "origin": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "pillarBored",
+      "target": "pillarRaw",
+      "tool": "pillarBore"
+    },
+    {
+      "op": "translate",
+      "id": "pillar",
+      "target": "pillarBored",
+      "offset": [
+        0,
+        0,
+        "baseT"
+      ],
+      "expect": {
+        "solids": 1,
+        "size": [
+          "2 * pillarR",
+          "2 * pillarR",
+          "pillarH"
+        ],
+        "min": [
+          "-pillarR",
+          "-pillarR",
+          "baseT"
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "railA",
+      "component": "rail",
+      "name": "Guide rail A",
+      "params": {
+        "x0": "railX0",
+        "x1": "railX1",
+        "yc": "railY",
+        "railT": "railT",
+        "railH": "railH",
+        "baseT": "baseT"
+      }
+    },
+    {
+      "op": "mirror",
+      "id": "railB",
+      "target": "railA",
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "op": "group",
+      "id": "frame",
+      "members": [
+        "base",
+        "pillar",
+        "railA",
+        "railB"
+      ],
+      "name": "Frame"
+    },
+    {
+      "op": "use",
+      "id": "crankA",
+      "component": "crank",
+      "name": "Crank",
+      "params": {
+        "theta": "motion",
+        "crankR": "crankR",
+        "pinR": "pinR",
+        "shaftR": "shaftR",
+        "shaftZ0": "slideZ0",
+        "zArm": "zArm",
+        "armT": "armT",
+        "rodTop": "rodTop"
+      }
+    },
+    {
+      "op": "use",
+      "id": "rod",
+      "component": "rod",
+      "name": "Connecting rod",
+      "params": {
+        "cx": "crankR * cosd(motion)",
+        "cy": "crankR * sind(motion)",
+        "sx": "slideX",
+        "zRod": "zRod",
+        "rodT": "rodT",
+        "rodW": "rodW",
+        "pinR": "pinR",
+        "boreClr": "boreClr"
+      }
+    },
+    {
+      "op": "use",
+      "id": "slide",
+      "component": "slider",
+      "name": "Slider",
+      "params": {
+        "xs": "slideX",
+        "z0": "slideZ0",
+        "blockL": "blockL",
+        "blockW": "blockW",
+        "sliderH": "sliderH"
+      }
+    },
+    {
+      "op": "use",
+      "id": "pinRaw",
+      "component": "pin",
+      "params": {
+        "pinR": "pinR",
+        "pinH": "pinH"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "wristPin",
+      "target": "pinRaw",
+      "anchor": "foot",
+      "to": "slide.wrist",
+      "expect": {
+        "size": [
+          "2 * pinR",
+          "2 * pinR",
+          "pinH"
+        ],
+        "min": [
+          "slideX - pinR",
+          "-pinR",
+          "slideTop"
+        ]
+      }
+    },
+    {
+      "op": "group",
+      "id": "slider",
+      "members": [
+        "slide",
+        "wristPin"
+      ],
+      "name": "Slider assembly"
+    }
+  ],
+  "outputs": [
+    "frame",
+    "crankA",
+    "rod",
+    "slider"
+  ],
+  "checks": [
+    {
+      "clearance": [
+        "slide",
+        "frame"
+      ],
+      "min": "guideGap - 0.05",
+      "max": "guideGap + 0.05",
+      "label": "slider in guide"
+    },
+    {
+      "clearance": [
+        "rod",
+        "crankA"
+      ],
+      "min": "boreClr - 0.05",
+      "max": "boreClr + 0.05",
+      "label": "big end bearing"
+    },
+    {
+      "clearance": [
+        "rod",
+        "wristPin"
+      ],
+      "min": "boreClr - 0.05",
+      "max": "boreClr + 0.05",
+      "label": "small end bearing"
+    },
+    {
+      "clearance": [
+        "crankA",
+        "frame"
+      ],
+      "min": "boreClr - 0.05",
+      "max": "boreClr + 0.05",
+      "label": "crank shaft in pillar bore"
+    },
+    {
+      "apart": [
+        "crankA",
+        "slide"
+      ],
+      "label": "crank clears slider"
+    },
+    {
+      "touching": [
+        "wristPin",
+        "slide"
+      ],
+      "label": "wrist pin on slider"
+    },
+    {
+      "touching": [
+        "pillar",
+        "base"
+      ],
+      "label": "pillar on base"
+    },
+    {
+      "touching": [
+        "railA",
+        "base"
+      ],
+      "label": "rail A on base"
+    },
+    {
+      "touching": [
+        "railB",
+        "base"
+      ],
+      "label": "rail B on base"
+    },
+    {
+      "apart": [
+        "rod",
+        "slide"
+      ],
+      "label": "rod clears slider"
+    },
+    {
+      "apart": [
+        "rod",
+        "frame"
+      ],
+      "label": "rod clears frame"
+    },
+    {
+      "apart": [
+        "crankA",
+        "frame"
+      ],
+      "label": "crank clears frame"
+    },
+    {
+      "minWall": "pillar",
+      "min": "pillarR - shaftR - boreClr - 0.1",
+      "label": "pillar wall"
+    },
+    {
+      "minWall": "rod",
+      "min": "rodW / 2 - pinR - boreClr - 0.1",
+      "label": "rod end wall"
+    }
+  ]
+}

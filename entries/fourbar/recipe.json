@@ -1,0 +1,682 @@
+{
+  "name": "fourbar",
+  "params": {
+    "motion": 30,
+    "a": 14,
+    "b": 60,
+    "c": 45,
+    "g": 55,
+    "hz": 60,
+    "pinR": 4,
+    "clr": 0.3,
+    "tc": 6,
+    "withRibs": 1,
+    "tf": 6,
+    "gp": 2,
+    "bt": 6,
+    "hubR": "pinR + 5",
+    "boreR": "pinR + clr",
+    "fh": "hubR + 2",
+    "lw": "hubR - 1",
+    "Bx": "a * cosd(motion)",
+    "Bz": "hz + a * sind(motion)",
+    "ddx": "g - Bx",
+    "ddz": "hz - Bz",
+    "dd": "sqrt(ddx * ddx + ddz * ddz)",
+    "phiU": "atan2d(ddz, ddx)",
+    "beta": "acosd((b * b + dd * dd - c * c) / (2 * b * dd))",
+    "delta": "phiU - beta",
+    "Cx": "Bx + b * cosd(delta)",
+    "Cz": "Bz + b * sind(delta)",
+    "psi": "atan2d(Cz - hz, Cx - g)"
+  },
+  "paramMeta": {
+    "motion": {
+      "min": 0,
+      "max": 360,
+      "step": 1,
+      "label": "Crank angle"
+    },
+    "a": {
+      "min": 10,
+      "max": 16,
+      "label": "Crank length"
+    },
+    "b": {
+      "min": 50,
+      "max": 64,
+      "label": "Coupler length"
+    },
+    "c": {
+      "min": 40,
+      "max": 52,
+      "label": "Rocker length"
+    },
+    "g": {
+      "min": 48,
+      "max": 60,
+      "label": "Frame length"
+    },
+    "hz": {
+      "min": 50,
+      "max": 70,
+      "label": "Pivot height"
+    },
+    "pinR": {
+      "min": 3,
+      "max": 5,
+      "label": "Pin radius"
+    },
+    "clr": {
+      "min": 0.2,
+      "max": 0.5,
+      "label": "Pin clearance"
+    },
+    "tc": {
+      "min": 4,
+      "max": 8,
+      "label": "Link thickness"
+    },
+    "withRibs": {
+      "min": 0,
+      "max": 1,
+      "integer": true,
+      "label": "Ribs"
+    }
+  },
+  "requires": [
+    {
+      "condition": "a + 2 * max(b, max(c, g)) <= b + c + g",
+      "message": "not a crank-rocker: the crank would not turn fully"
+    }
+  ],
+  "components": {
+    "link": {
+      "params": {
+        "L": 14,
+        "hubR": 9,
+        "boreR": 4.3,
+        "pinR": 4,
+        "tc": 6,
+        "studH": 8,
+        "farBore": 0
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "hubA",
+          "radius": "hubR",
+          "height": "tc",
+          "origin": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "op": "box",
+          "id": "arm",
+          "size": [
+            "L",
+            "2 * hubR",
+            "tc"
+          ],
+          "origin": [
+            0,
+            "-hubR",
+            0
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "hubB",
+          "radius": "hubR",
+          "height": "tc",
+          "origin": [
+            "L",
+            0,
+            0
+          ]
+        },
+        {
+          "op": "union",
+          "id": "body",
+          "bodies": [
+            "hubA",
+            "arm",
+            "hubB"
+          ],
+          "expect": {
+            "solids": 1
+          }
+        },
+        {
+          "op": "cylinder",
+          "id": "boreA",
+          "radius": "boreR",
+          "height": "tc + 2",
+          "origin": [
+            0,
+            0,
+            -1
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "boreB",
+          "radius": "boreR",
+          "height": "tc + 2",
+          "origin": [
+            "L",
+            0,
+            -1
+          ],
+          "when": "farBore"
+        },
+        {
+          "op": "subtract",
+          "id": "drilled",
+          "target": "body",
+          "tool": [
+            "boreA",
+            "boreB"
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "stud",
+          "radius": "pinR",
+          "height": "studH",
+          "origin": [
+            "L",
+            0,
+            "tc"
+          ],
+          "when": "studH > 0"
+        },
+        {
+          "op": "union",
+          "id": "linkOut",
+          "bodies": [
+            "drilled",
+            "stud"
+          ]
+        }
+      ],
+      "outputs": [
+        "linkOut"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "extrude",
+      "id": "base",
+      "profile": {
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              "-hubR - 8",
+              0
+            ],
+            [
+              "g + hubR + 8",
+              0
+            ],
+            [
+              "g + hubR + 8",
+              "tf"
+            ],
+            [
+              "-hubR - 8",
+              "tf"
+            ]
+          ]
+        }
+      },
+      "distance": "bt",
+      "expect": {
+        "size": [
+          "g + 2 * (hubR + 8)",
+          "tf",
+          "bt"
+        ]
+      }
+    },
+    {
+      "op": "hole",
+      "id": "baseHoles",
+      "target": "base",
+      "face": "top",
+      "at": [
+        [
+          "-hubR - 4",
+          "tf / 2"
+        ],
+        [
+          "g + hubR + 4",
+          "tf / 2"
+        ]
+      ],
+      "size": "M4"
+    },
+    {
+      "op": "box",
+      "id": "legA",
+      "size": [
+        "2 * lw",
+        "tf",
+        "hz - fh - bt"
+      ],
+      "origin": [
+        "-lw",
+        0,
+        "bt"
+      ]
+    },
+    {
+      "op": "mirror",
+      "id": "legD",
+      "target": "legA",
+      "normal": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        "g / 2",
+        0,
+        0
+      ]
+    },
+    {
+      "op": "box",
+      "id": "bar",
+      "size": [
+        "g + 2 * fh",
+        "tf",
+        "2 * fh"
+      ],
+      "origin": [
+        "-fh",
+        0,
+        "hz - fh"
+      ],
+      "expect": {
+        "size": [
+          "g + 2 * fh",
+          "tf",
+          "2 * fh"
+        ]
+      }
+    },
+    {
+      "op": "box",
+      "id": "ribBox",
+      "size": [
+        2,
+        "tf",
+        "hz - fh - bt"
+      ],
+      "origin": [
+        "fh + (g - 2 * fh) / 4 - 1",
+        0,
+        "bt"
+      ],
+      "when": "withRibs"
+    },
+    {
+      "op": "patternLinear",
+      "id": "ribs",
+      "target": "ribBox",
+      "count": 3,
+      "step": [
+        "(g - 2 * fh) / 4",
+        0,
+        0
+      ],
+      "separate": true
+    },
+    {
+      "op": "cylinder",
+      "id": "pinA",
+      "radius": "pinR",
+      "axis": "y",
+      "height": "gp + tc",
+      "origin": [
+        0,
+        "tf",
+        "hz"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "pinD",
+      "radius": "pinR",
+      "axis": "y",
+      "height": "3 * gp + 3 * tc",
+      "origin": [
+        "g",
+        "tf",
+        "hz"
+      ],
+      "expect": {
+        "size": [
+          "2 * pinR",
+          "3 * gp + 3 * tc",
+          "2 * pinR"
+        ],
+        "min": [
+          "g - pinR",
+          "tf",
+          "hz - pinR"
+        ]
+      }
+    },
+    {
+      "op": "group",
+      "id": "frame",
+      "name": "Frame",
+      "members": [
+        "baseHoles",
+        "legA",
+        "legD",
+        "bar",
+        "ribs",
+        "pinA",
+        "pinD"
+      ]
+    },
+    {
+      "op": "use",
+      "id": "crank",
+      "component": "link",
+      "params": {
+        "L": "a",
+        "hubR": "hubR",
+        "boreR": "boreR",
+        "pinR": "pinR",
+        "tc": "tc",
+        "studH": "gp + tc",
+        "farBore": 0
+      }
+    },
+    {
+      "op": "rotate",
+      "id": "crankRx",
+      "target": "crank",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "angleDeg": -90,
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "op": "rotate",
+      "id": "crankRy",
+      "target": "crankRx",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "angleDeg": "-motion",
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "op": "translate",
+      "id": "crankPl",
+      "target": "crankRy",
+      "offset": [
+        0,
+        "tf + gp",
+        "hz"
+      ]
+    },
+    {
+      "op": "use",
+      "id": "coupler",
+      "component": "link",
+      "params": {
+        "L": "b",
+        "hubR": "hubR",
+        "boreR": "boreR",
+        "pinR": "pinR",
+        "tc": "tc",
+        "studH": "gp + tc",
+        "farBore": 0
+      }
+    },
+    {
+      "op": "rotate",
+      "id": "couplerRx",
+      "target": "coupler",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "angleDeg": -90,
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "op": "rotate",
+      "id": "couplerRy",
+      "target": "couplerRx",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "angleDeg": "-delta",
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "op": "translate",
+      "id": "couplerPl",
+      "target": "couplerRy",
+      "offset": [
+        "Bx",
+        "tf + 2 * gp + tc",
+        "Bz"
+      ]
+    },
+    {
+      "op": "use",
+      "id": "rocker",
+      "component": "link",
+      "params": {
+        "L": "c",
+        "hubR": "hubR",
+        "boreR": "boreR",
+        "pinR": "pinR",
+        "tc": "tc",
+        "studH": 0,
+        "farBore": 1
+      }
+    },
+    {
+      "op": "rotate",
+      "id": "rockerRx",
+      "target": "rocker",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "angleDeg": -90,
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "op": "rotate",
+      "id": "rockerRy",
+      "target": "rockerRx",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "angleDeg": "-psi",
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "op": "translate",
+      "id": "rockerPl",
+      "target": "rockerRy",
+      "offset": [
+        "g",
+        "tf + 3 * gp + 2 * tc",
+        "hz"
+      ]
+    }
+  ],
+  "outputs": [
+    "baseHoles",
+    "legA",
+    "legD",
+    "bar",
+    "ribs",
+    "pinA",
+    "pinD",
+    "crankPl",
+    "couplerPl",
+    "rockerPl"
+  ],
+  "checks": [
+    {
+      "clearance": [
+        "crankPl",
+        "pinA"
+      ],
+      "min": "clr - 0.05",
+      "max": "clr + 0.05",
+      "label": "crank on pin A"
+    },
+    {
+      "clearance": [
+        "rockerPl",
+        "pinD"
+      ],
+      "min": "clr - 0.05",
+      "max": "clr + 0.05",
+      "label": "rocker on pin D"
+    },
+    {
+      "clearance": [
+        "couplerPl",
+        "crankPl"
+      ],
+      "min": "clr - 0.05",
+      "max": "clr + 0.05",
+      "label": "coupler on crank pin"
+    },
+    {
+      "clearance": [
+        "rockerPl",
+        "couplerPl"
+      ],
+      "min": "clr - 0.05",
+      "max": "clr + 0.05",
+      "label": "rocker on coupler pin"
+    },
+    {
+      "touching": [
+        "pinA",
+        "bar"
+      ]
+    },
+    {
+      "touching": [
+        "pinD",
+        "bar"
+      ]
+    },
+    {
+      "touching": [
+        "legA",
+        "baseHoles"
+      ]
+    },
+    {
+      "apart": [
+        "pinD",
+        "couplerPl"
+      ]
+    },
+    {
+      "apart": [
+        "pinD",
+        "crankPl"
+      ]
+    },
+    {
+      "apart": [
+        "pinA",
+        "couplerPl"
+      ]
+    },
+    {
+      "apart": [
+        "pinA",
+        "rockerPl"
+      ]
+    },
+    {
+      "apart": [
+        "crankPl",
+        "bar"
+      ]
+    },
+    {
+      "apart": [
+        "couplerPl",
+        "bar"
+      ]
+    },
+    {
+      "apart": [
+        "rockerPl",
+        "bar"
+      ]
+    },
+    {
+      "apart": [
+        "frame",
+        "couplerPl"
+      ],
+      "label": "coupler clear of the frame"
+    },
+    {
+      "minWall": "rockerPl",
+      "min": 3,
+      "label": "rocker wall"
+    }
+  ]
+}

@@ -1,0 +1,791 @@
+{
+  "name": "Bayonet canister with sliding shutter and crank paddle",
+  "params": {
+    "D": 60,
+    "H": 60,
+    "wall": 2.4,
+    "clr": 0.3,
+    "lugs": 4,
+    "sd": 8,
+    "arms": 3,
+    "slide": 0.5,
+    "withPaddle": 1,
+    "R": "D / 2",
+    "fh": 10,
+    "floorT": 2.5,
+    "gH": 5,
+    "flangeT": 3,
+    "g": "wall * 0.4",
+    "gz": "H - flangeT - gH",
+    "lidWall": 2.4,
+    "lt": 3,
+    "lugW": "D / 8",
+    "od": "D * 0.25",
+    "sw": "od + 6",
+    "sl": "od + 6",
+    "travel": "od + 3",
+    "L": "sl + travel",
+    "ft": 2.2,
+    "lipT": 2,
+    "lipO": 2.5,
+    "rw": 2.5,
+    "z0": "H + lt",
+    "kR": "min(12, R - wall - 2)",
+    "kH": 6,
+    "hubH": 4,
+    "hubR": "sd / 2 + 3",
+    "zFloor": "fh + floorT",
+    "zt": "fh + floorT + hubH + 4",
+    "TT": "ft + clr + lipT + 1.5"
+  },
+  "paramMeta": {
+    "D": {
+      "min": 40,
+      "max": 100,
+      "label": "Outer diameter",
+      "group": "Body"
+    },
+    "H": {
+      "min": 40,
+      "max": 120,
+      "label": "Height",
+      "group": "Body"
+    },
+    "wall": {
+      "min": 2,
+      "max": 4,
+      "label": "Wall",
+      "group": "Body"
+    },
+    "clr": {
+      "min": 0.2,
+      "max": 0.6,
+      "label": "Fit clearance",
+      "group": "Fit"
+    },
+    "lugs": {
+      "min": 3,
+      "max": 6,
+      "integer": true,
+      "label": "Bayonet lugs",
+      "group": "Lid"
+    },
+    "sd": {
+      "min": 5,
+      "max": 12,
+      "label": "Spindle diameter",
+      "group": "Spindle"
+    },
+    "arms": {
+      "min": 2,
+      "max": 4,
+      "integer": true,
+      "label": "Paddle arms",
+      "group": "Spindle"
+    },
+    "slide": {
+      "min": 0,
+      "max": 1,
+      "label": "Shutter position (0 closed, 1 open)",
+      "group": "Lid"
+    },
+    "withPaddle": {
+      "min": 0,
+      "max": 1,
+      "integer": true,
+      "label": "Paddle"
+    }
+  },
+  "requires": [
+    {
+      "condition": "lugW + 2 * clr < R * 2 * PI / lugs / 2.5",
+      "message": "lugs too wide for this lug count"
+    }
+  ],
+  "components": {
+    "paddle": {
+      "params": {
+        "hubR": 7,
+        "bore": 4.15,
+        "hubH": 4,
+        "armL": 10,
+        "armW": 3,
+        "armH": 18,
+        "arms": 3,
+        "z0": 0
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "hub",
+          "radius": "hubR",
+          "height": "hubH",
+          "origin": [
+            0,
+            0,
+            "z0"
+          ]
+        },
+        {
+          "op": "box",
+          "id": "arm",
+          "size": [
+            "armL",
+            "armW",
+            "armH"
+          ],
+          "origin": [
+            "hubR - 0.5",
+            "-armW / 2",
+            "z0"
+          ]
+        },
+        {
+          "op": "patternCircular",
+          "id": "armRing",
+          "target": "arm",
+          "count": "arms"
+        },
+        {
+          "op": "union",
+          "id": "blank",
+          "bodies": [
+            "hub",
+            "armRing"
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "boreCut",
+          "radius": "bore",
+          "height": "hubH + 2",
+          "origin": [
+            0,
+            0,
+            "z0 - 1"
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "paddleBody",
+          "target": "blank",
+          "tool": "boreCut"
+        }
+      ],
+      "outputs": [
+        "paddleBody"
+      ],
+      "anchors": {
+        "seat": {
+          "at": [
+            0,
+            0,
+            "z0"
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "cylinder",
+      "id": "bodyOuter",
+      "radius": "R",
+      "height": "H"
+    },
+    {
+      "op": "cylinder",
+      "id": "cavity",
+      "radius": "R - wall",
+      "height": "H",
+      "origin": [
+        0,
+        0,
+        "zFloor"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "footCut",
+      "radius": "R - wall",
+      "height": "fh + 1",
+      "origin": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "shaftHole",
+      "radius": "sd / 2 + clr",
+      "height": "zFloor + 2",
+      "origin": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "grooveOut",
+      "radius": "R + 1",
+      "height": "gH",
+      "origin": [
+        0,
+        0,
+        "gz"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "grooveIn",
+      "radius": "R - g",
+      "height": "gH",
+      "origin": [
+        0,
+        0,
+        "gz"
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "groove",
+      "target": "grooveOut",
+      "tool": "grooveIn"
+    },
+    {
+      "op": "box",
+      "id": "notch",
+      "size": [
+        "g + 1",
+        "lugW + 2 * clr",
+        "flangeT + 1.5"
+      ],
+      "origin": [
+        "R - g",
+        "-(lugW + 2 * clr) / 2",
+        "gz + gH - 0.5"
+      ]
+    },
+    {
+      "op": "patternCircular",
+      "id": "notches",
+      "target": "notch",
+      "count": "lugs"
+    },
+    {
+      "op": "subtract",
+      "id": "bodyA",
+      "target": "bodyOuter",
+      "tool": [
+        "cavity",
+        "footCut",
+        "shaftHole",
+        "groove",
+        "notches"
+      ]
+    },
+    {
+      "op": "union",
+      "id": "body",
+      "bodies": [
+        "bodyA"
+      ],
+      "expect": {
+        "size": [
+          "D",
+          "D",
+          "H"
+        ],
+        "min": [
+          "-R",
+          "-R",
+          0
+        ],
+        "solids": 1,
+        "volume": {
+          "approx": "PI * (R*R - (R-wall)*(R-wall)) * H + PI * (R-wall)*(R-wall) * floorT - PI * pow(sd/2 + clr, 2) * floorT - PI * (R*R - (R-g)*(R-g)) * gH",
+          "tol": "6%"
+        }
+      }
+    },
+    {
+      "op": "cylinder",
+      "id": "lidOuter",
+      "radius": "R + clr + lidWall",
+      "height": "H + lt - gz",
+      "origin": [
+        0,
+        0,
+        "gz"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "lidInner",
+      "radius": "R + clr",
+      "height": "H - gz + 1",
+      "origin": [
+        0,
+        0,
+        "gz - 1"
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "lidCap",
+      "target": "lidOuter",
+      "tool": "lidInner"
+    },
+    {
+      "op": "cylinder",
+      "id": "opening",
+      "radius": "od / 2",
+      "height": "lt + 2",
+      "origin": [
+        "-travel / 2",
+        0,
+        "H - 1"
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "lidPlate",
+      "target": "lidCap",
+      "tool": "opening"
+    },
+    {
+      "op": "extrude",
+      "id": "railPos",
+      "distance": "L",
+      "profile": {
+        "plane": {
+          "origin": [
+            "-L / 2",
+            0,
+            "z0"
+          ],
+          "x": [
+            0,
+            1,
+            0
+          ],
+          "y": [
+            0,
+            0,
+            1
+          ]
+        },
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              "sw/2 + clr",
+              -0.5
+            ],
+            [
+              "sw/2 + clr + rw",
+              -0.5
+            ],
+            [
+              "sw/2 + clr + rw",
+              "ft + clr + lipT"
+            ],
+            [
+              "sw/2 - lipO",
+              "ft + clr + lipT"
+            ],
+            [
+              "sw/2 - lipO",
+              "ft + clr"
+            ],
+            [
+              "sw/2 + clr",
+              "ft + clr"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "railNeg",
+      "distance": "L",
+      "profile": {
+        "plane": {
+          "origin": [
+            "-L / 2",
+            0,
+            "z0"
+          ],
+          "x": [
+            0,
+            1,
+            0
+          ],
+          "y": [
+            0,
+            0,
+            1
+          ]
+        },
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              "-(sw/2 + clr)",
+              -0.5
+            ],
+            [
+              "-(sw/2 + clr)",
+              "ft + clr"
+            ],
+            [
+              "-(sw/2 - lipO)",
+              "ft + clr"
+            ],
+            [
+              "-(sw/2 - lipO)",
+              "ft + clr + lipT"
+            ],
+            [
+              "-(sw/2 + clr + rw)",
+              "ft + clr + lipT"
+            ],
+            [
+              "-(sw/2 + clr + rw)",
+              -0.5
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "op": "group",
+      "id": "rails",
+      "members": [
+        "railPos",
+        "railNeg"
+      ]
+    },
+    {
+      "op": "box",
+      "id": "lug",
+      "size": [
+        "g + 0.5",
+        "lugW",
+        "gH - 2 * clr"
+      ],
+      "origin": [
+        "R - g + clr",
+        "-lugW / 2",
+        "gz + clr"
+      ]
+    },
+    {
+      "op": "patternCircular",
+      "id": "lugRing",
+      "target": "lug",
+      "count": "lugs"
+    },
+    {
+      "op": "rotate",
+      "id": "lugsTurned",
+      "target": "lugRing",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "angleDeg": "180 / lugs"
+    },
+    {
+      "op": "union",
+      "id": "lid",
+      "bodies": [
+        "lidPlate",
+        "railPos",
+        "railNeg",
+        "lugsTurned"
+      ],
+      "expect": {
+        "size": [
+          "D + 2 * clr + 2 * lidWall",
+          "D + 2 * clr + 2 * lidWall",
+          "H + lt + ft + clr + lipT - gz"
+        ],
+        "min": [
+          null,
+          null,
+          "gz"
+        ],
+        "solids": 1
+      }
+    },
+    {
+      "op": "box",
+      "id": "flange",
+      "size": [
+        "sl",
+        "sw",
+        "ft"
+      ],
+      "origin": [
+        "-L / 2 + slide * travel",
+        "-sw / 2",
+        "z0"
+      ]
+    },
+    {
+      "op": "box",
+      "id": "neck",
+      "size": [
+        "sl",
+        "sw - 2 * (lipO + clr)",
+        "TT - ft + 0.2"
+      ],
+      "origin": [
+        "-L / 2 + slide * travel",
+        "-(sw - 2 * (lipO + clr)) / 2",
+        "z0 + ft - 0.2"
+      ]
+    },
+    {
+      "op": "union",
+      "id": "sliderBlank",
+      "bodies": [
+        "flange",
+        "neck"
+      ]
+    },
+    {
+      "op": "box",
+      "id": "gripCut",
+      "repeat": 4,
+      "size": [
+        1.2,
+        "sw",
+        1
+      ],
+      "origin": [
+        "-L / 2 + slide * travel + sl / 2 + ($i - 1.5) * 3.5 - 0.6",
+        "-sw / 2",
+        "z0 + TT - 0.8"
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "slider",
+      "target": "sliderBlank",
+      "tool": "gripCut",
+      "expect": {
+        "size": [
+          "sl",
+          "sw",
+          "TT"
+        ],
+        "min": [
+          null,
+          null,
+          "z0"
+        ],
+        "solids": 1
+      }
+    },
+    {
+      "op": "cylinder",
+      "id": "knob",
+      "radius": "kR",
+      "height": "kH",
+      "origin": [
+        0,
+        0,
+        "fh - clr - kH"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "flute",
+      "radius": 1.4,
+      "height": "kH + 2",
+      "origin": [
+        "kR",
+        0,
+        "fh - clr - kH - 1"
+      ]
+    },
+    {
+      "op": "patternCircular",
+      "id": "flutes",
+      "target": "flute",
+      "count": 10
+    },
+    {
+      "op": "subtract",
+      "id": "knobFluted",
+      "target": "knob",
+      "tool": "flutes"
+    },
+    {
+      "op": "cylinder",
+      "id": "shaft",
+      "radius": "sd / 2",
+      "height": "zt - fh + clr + 1",
+      "origin": [
+        0,
+        0,
+        "fh - clr - 1"
+      ]
+    },
+    {
+      "op": "union",
+      "id": "spindleBlank",
+      "bodies": [
+        "knobFluted",
+        "shaft"
+      ]
+    },
+    {
+      "op": "hole",
+      "id": "spindle",
+      "target": "spindleBlank",
+      "at": [
+        "-sd / 2",
+        0,
+        "zt - 2"
+      ],
+      "direction": [
+        1,
+        0,
+        0
+      ],
+      "diameter": 2,
+      "expect": {
+        "min": [
+          null,
+          null,
+          "fh - clr - kH"
+        ],
+        "size": [
+          null,
+          null,
+          "zt - fh + clr + kH"
+        ],
+        "solids": 1
+      }
+    },
+    {
+      "op": "use",
+      "id": "paddle",
+      "component": "paddle",
+      "when": "withPaddle",
+      "params": {
+        "hubR": "hubR",
+        "bore": "sd / 2 + 0.15",
+        "hubH": "hubH",
+        "armL": "R - wall - 1 - hubR",
+        "armW": 3,
+        "armH": "min(20, H - zFloor - 8)",
+        "arms": "arms",
+        "z0": "zFloor"
+      }
+    },
+    {
+      "op": "group",
+      "id": "assembly",
+      "name": "Canister",
+      "members": [
+        "body",
+        "lid",
+        "slider",
+        "spindle",
+        "paddle"
+      ]
+    }
+  ],
+  "outputs": [
+    "assembly"
+  ],
+  "checks": [
+    {
+      "touching": [
+        "lid",
+        "body"
+      ],
+      "label": "lid seated on flange"
+    },
+    {
+      "clearance": [
+        "lugsTurned",
+        "body"
+      ],
+      "min": "clr - 0.05",
+      "max": "clr + 0.1",
+      "label": "bayonet lug fit"
+    },
+    {
+      "touching": [
+        "slider",
+        "lid"
+      ],
+      "label": "slider rides on lid"
+    },
+    {
+      "clearance": [
+        "slider",
+        "rails"
+      ],
+      "min": "clr - 0.05",
+      "max": "clr + 0.1",
+      "label": "slider rail fit"
+    },
+    {
+      "clearance": [
+        "spindle",
+        "body"
+      ],
+      "min": "clr - 0.05",
+      "max": "clr + 0.1",
+      "label": "spindle in floor"
+    },
+    {
+      "touching": [
+        "paddle",
+        "body"
+      ],
+      "label": "paddle on floor"
+    },
+    {
+      "clearance": [
+        "paddle",
+        "spindle"
+      ],
+      "min": 0.1,
+      "max": 0.25,
+      "label": "paddle bore"
+    },
+    {
+      "apart": [
+        "paddle",
+        "lid"
+      ],
+      "label": "paddle clear of lid"
+    },
+    {
+      "minWall": "body",
+      "min": 1.1,
+      "label": "body wall"
+    },
+    {
+      "minWall": "lid",
+      "min": 1.2,
+      "label": "lid wall"
+    }
+  ]
+}

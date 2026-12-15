@@ -1,0 +1,458 @@
+{
+  "name": "Pin hinge box",
+  "params": {
+    "w": 60,
+    "d": 40,
+    "h": 22,
+    "t": 2.5,
+    "wall": 2,
+    "R": 4.5,
+    "pinR": 1.5,
+    "clr": 0.3,
+    "segs": 5,
+    "lidOpen": 0,
+    "withNotch": 1,
+    "s": "w / segs",
+    "yA": "d / 2 + R",
+    "rb": "pinR + clr",
+    "nBase": "floor((segs + 1) / 2)",
+    "nLid": "floor(segs / 2)"
+  },
+  "paramMeta": {
+    "w": {
+      "min": 40,
+      "max": 90,
+      "label": "Width"
+    },
+    "d": {
+      "min": 30,
+      "max": 60,
+      "label": "Depth"
+    },
+    "h": {
+      "min": 15,
+      "max": 35,
+      "label": "Base height"
+    },
+    "t": {
+      "min": 2.4,
+      "max": 4,
+      "label": "Lid thickness"
+    },
+    "wall": {
+      "min": 1.5,
+      "max": 3,
+      "label": "Wall"
+    },
+    "R": {
+      "min": 4,
+      "max": 6,
+      "label": "Knuckle radius"
+    },
+    "pinR": {
+      "min": 1,
+      "max": 2,
+      "label": "Pin radius"
+    },
+    "clr": {
+      "min": 0.2,
+      "max": 0.5,
+      "step": 0.05,
+      "label": "Clearance"
+    },
+    "segs": {
+      "min": 3,
+      "max": 7,
+      "integer": true,
+      "label": "Knuckle segments"
+    },
+    "lidOpen": {
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "label": "Lid opening, deg"
+    },
+    "withNotch": {
+      "min": 0,
+      "max": 1,
+      "integer": true,
+      "label": "Finger notch"
+    }
+  },
+  "requires": [
+    {
+      "condition": "R - pinR - clr >= 1.2",
+      "message": "the knuckle wall around the pin would be under 1.2 mm"
+    }
+  ],
+  "components": {
+    "knuckle": {
+      "params": {
+        "x0": 0,
+        "len": 10,
+        "r": 4.5,
+        "yA": 24.5,
+        "zA": 22,
+        "wY0": 19.5,
+        "wZ0": 0,
+        "wZ1": 22
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "barrel",
+          "radius": "r",
+          "height": "len",
+          "origin": [
+            "x0",
+            "yA",
+            "zA"
+          ],
+          "axis": "x"
+        },
+        {
+          "op": "box",
+          "id": "web",
+          "size": [
+            "len",
+            "yA - wY0",
+            "wZ1 - wZ0"
+          ],
+          "origin": [
+            "x0",
+            "wY0",
+            "wZ0"
+          ]
+        },
+        {
+          "op": "union",
+          "id": "knuckle",
+          "bodies": [
+            "barrel",
+            "web"
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "box",
+      "id": "baseBox",
+      "size": [
+        "w",
+        "d",
+        "h"
+      ],
+      "center": [
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "op": "fillet",
+      "id": "baseRound",
+      "target": "baseBox",
+      "edges": "vertical",
+      "radius": "wall + 1"
+    },
+    {
+      "op": "box",
+      "id": "cavity",
+      "size": [
+        "w - 2 * wall",
+        "d - 2 * wall",
+        "h"
+      ],
+      "origin": [
+        "-w / 2 + wall",
+        "-d / 2 + wall",
+        "wall"
+      ]
+    },
+    {
+      "op": "fillet",
+      "id": "cavityRound",
+      "target": "cavity",
+      "edges": "vertical",
+      "radius": 1
+    },
+    {
+      "op": "subtract",
+      "id": "baseShell",
+      "target": "baseRound",
+      "tool": "cavityRound"
+    },
+    {
+      "op": "use",
+      "id": "baseKnuckles",
+      "component": "knuckle",
+      "repeat": "nBase",
+      "separate": false,
+      "params": {
+        "x0": "-w / 2 + 2 * $i * s + clr / 2",
+        "len": "s - clr",
+        "r": "R",
+        "yA": "yA",
+        "zA": "h",
+        "wY0": "d / 2 - 0.5",
+        "wZ0": 0,
+        "wZ1": "h"
+      }
+    },
+    {
+      "op": "union",
+      "id": "baseRaw",
+      "bodies": [
+        "baseShell",
+        "baseKnuckles"
+      ],
+      "expect": {
+        "size": [
+          "w",
+          "d + 2 * R",
+          "h + R"
+        ],
+        "min": [
+          "-w / 2",
+          "-d / 2",
+          0
+        ],
+        "solids": 1
+      }
+    },
+    {
+      "op": "cylinder",
+      "id": "bore",
+      "radius": "rb",
+      "height": "w + 2",
+      "axis": "x",
+      "origin": [
+        "-w / 2 - 1",
+        "yA",
+        "h"
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "baseBored",
+      "target": "baseRaw",
+      "tool": "bore"
+    },
+    {
+      "op": "cylinder",
+      "id": "screwCut",
+      "radius": 1.6,
+      "height": "wall + 2",
+      "origin": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "op": "translate",
+      "id": "screwAt",
+      "target": "screwCut",
+      "offset": [
+        "-w / 4",
+        "-d / 4",
+        0
+      ]
+    },
+    {
+      "op": "patternLinear",
+      "id": "screws",
+      "target": "screwAt",
+      "count": 2,
+      "step": [
+        "w / 2",
+        0,
+        0
+      ],
+      "count2": 2,
+      "step2": [
+        0,
+        "d / 2",
+        0
+      ],
+      "separate": false
+    },
+    {
+      "op": "subtract",
+      "id": "base",
+      "target": "baseBored",
+      "tool": "screws"
+    },
+    {
+      "op": "cylinder",
+      "id": "pin",
+      "radius": "pinR",
+      "height": "w",
+      "axis": "x",
+      "origin": [
+        "-w / 2",
+        "yA",
+        "h"
+      ],
+      "expect": {
+        "size": [
+          "w",
+          "2 * pinR",
+          "2 * pinR"
+        ],
+        "min": [
+          "-w / 2",
+          "yA - pinR",
+          "h - pinR"
+        ]
+      }
+    },
+    {
+      "op": "box",
+      "id": "lidPlate",
+      "size": [
+        "w",
+        "d",
+        "t"
+      ],
+      "origin": [
+        "-w / 2",
+        "-d / 2",
+        "h"
+      ]
+    },
+    {
+      "op": "use",
+      "id": "lidKnuckles",
+      "component": "knuckle",
+      "repeat": "nLid",
+      "separate": false,
+      "params": {
+        "x0": "-w / 2 + (2 * $i + 1) * s + clr / 2",
+        "len": "s - clr",
+        "r": "R",
+        "yA": "yA",
+        "zA": "h",
+        "wY0": "d / 2 - 0.5",
+        "wZ0": "h",
+        "wZ1": "h + t"
+      }
+    },
+    {
+      "op": "union",
+      "id": "lidRaw",
+      "bodies": [
+        "lidPlate",
+        "lidKnuckles"
+      ],
+      "expect": {
+        "size": [
+          "w",
+          "d + 2 * R",
+          "2 * R"
+        ],
+        "min": [
+          "-w / 2",
+          "-d / 2",
+          "h - R"
+        ],
+        "solids": 1
+      }
+    },
+    {
+      "op": "subtract",
+      "id": "lidBored",
+      "target": "lidRaw",
+      "tool": "bore"
+    },
+    {
+      "op": "box",
+      "id": "notch",
+      "size": [
+        12,
+        7,
+        "t"
+      ],
+      "origin": [
+        -6,
+        "-d / 2 - 1",
+        "h + t / 2"
+      ],
+      "when": "withNotch"
+    },
+    {
+      "op": "subtract",
+      "id": "lidNotched",
+      "target": "lidBored",
+      "tool": "notch"
+    },
+    {
+      "op": "rotate",
+      "id": "lid",
+      "target": "lidNotched",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "origin": [
+        0,
+        "yA",
+        "h"
+      ],
+      "angleDeg": "-lidOpen"
+    },
+    {
+      "op": "group",
+      "id": "hinge",
+      "members": [
+        "base",
+        "lid",
+        "pin"
+      ],
+      "name": "Pin hinge box"
+    }
+  ],
+  "outputs": [
+    "hinge"
+  ],
+  "checks": [
+    {
+      "minWall": "base",
+      "min": "min(wall, R - rb) - 0.15",
+      "label": "base walls and knuckle wall"
+    },
+    {
+      "minWall": "lid",
+      "min": "t / 2 - 0.05",
+      "label": "lid under the notch"
+    },
+    {
+      "clearance": [
+        "pin",
+        "base"
+      ],
+      "min": "clr - 0.08",
+      "max": "clr + 0.08",
+      "label": "pin in base knuckles"
+    },
+    {
+      "clearance": [
+        "pin",
+        "lid"
+      ],
+      "min": "clr - 0.08",
+      "max": "clr + 0.08",
+      "label": "pin in lid knuckles"
+    },
+    {
+      "apart": [
+        "lid",
+        "base"
+      ],
+      "label": "lid swings clear of base"
+    }
+  ]
+}

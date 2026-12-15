@@ -1,0 +1,1351 @@
+{
+  "name": "OHV single-cylinder engine with gear-driven cam, pushrod, rocker and valve",
+  "params": {
+    "motion": 0,
+    "bore": 30,
+    "crankR": 10,
+    "rodLen": 48,
+    "cl": 0.15,
+    "module": 2.5,
+    "camE": 2,
+    "camPhase": -97.5,
+    "chamberGap": 6,
+    "skirt": 14,
+    "crownH": 11,
+    "rodW": 10,
+    "teeth1": 12,
+    "rockT": 10,
+    "camR": 12,
+    "hh": 10,
+    "teeth2": "2*teeth1",
+    "C": "module*(teeth1+teeth2)/2",
+    "xp": "C/2",
+    "webT": 5,
+    "gW": 0.8,
+    "gT": 6,
+    "rockW": 8,
+    "pinR": 3,
+    "sR": 6,
+    "camSR": 4,
+    "tapR": 4,
+    "Rp": "bore/2-cl",
+    "Yc": "rodW/2+gW+webT+1.5",
+    "Yout": "max(bore/2+5, Yc+5)",
+    "yg": "Yout+2+gT/2",
+    "shaftEnd": "yg+gT/2+2",
+    "roofZ": "crankR+9",
+    "floorZ": "-(crankR+12)",
+    "xL": "-(max(bore/2, crankR+9)+3)",
+    "xR": "C+camR+camE+3",
+    "zBlk": "crankR+rodLen+crownH+chamberGap",
+    "zr": "zBlk+hh+rockT/2+1.5+2.4*camE",
+    "guideTop": "roofZ+34",
+    "pinX": "crankR*sind(motion)",
+    "pinZ": "crankR*cosd(motion)",
+    "phi": "asind(crankR*sind(motion)/rodLen)",
+    "zp": "pinZ+sqrt(rodLen*rodLen-pinX*pinX)",
+    "gearPh": "180/teeth2",
+    "camAng": "camPhase+gearPh-motion/2",
+    "lift": "camE*(1+cosd(camAng))",
+    "tapZ": "camR+camE*cosd(camAng)+0.2",
+    "ltap": "zr-rockT/2-0.3-(camR-camE+0.2)",
+    "rockAng": "-atand(lift/xp)",
+    "vLen": "zr-rockT/2-0.3-(zBlk-1)"
+  },
+  "paramMeta": {
+    "motion": {
+      "min": 0,
+      "max": 720,
+      "label": "Crank angle (deg, 720 = full 4-stroke cycle)",
+      "group": "motion"
+    },
+    "bore": {
+      "min": 26,
+      "max": 36,
+      "label": "Bore"
+    },
+    "crankR": {
+      "min": 7,
+      "max": 11,
+      "label": "Crank throw"
+    },
+    "rodLen": {
+      "min": 44,
+      "max": 60,
+      "label": "Rod length"
+    },
+    "cl": {
+      "min": 0.1,
+      "max": 0.3,
+      "label": "Running clearance"
+    },
+    "module": {
+      "min": 2.2,
+      "max": 3,
+      "label": "Gear module"
+    },
+    "camE": {
+      "min": 1,
+      "max": 2.5,
+      "label": "Cam eccentricity (half valve lift)"
+    },
+    "camPhase": {
+      "min": -135,
+      "max": -60,
+      "label": "Cam phase (deg; -97.5 = valve fully open at BDC)"
+    },
+    "chamberGap": {
+      "min": 6,
+      "max": 10,
+      "label": "Piston-to-head gap at TDC"
+    },
+    "skirt": {
+      "min": 10,
+      "max": 14
+    },
+    "crownH": {
+      "min": 10.5,
+      "max": 13,
+      "label": "Piston height above pin"
+    },
+    "rodW": {
+      "min": 8,
+      "max": 12
+    },
+    "teeth1": {
+      "min": 12,
+      "max": 16,
+      "integer": true,
+      "step": 4
+    },
+    "rockT": {
+      "min": 9,
+      "max": 12
+    },
+    "camR": {
+      "min": 11,
+      "max": 13
+    },
+    "hh": {
+      "min": 8,
+      "max": 14
+    },
+    "pinR": {
+      "min": 2.5,
+      "max": 3.5,
+      "label": "Wrist pin radius"
+    },
+    "sR": {
+      "min": 5,
+      "max": 7,
+      "label": "Crank journal radius"
+    },
+    "tapR": {
+      "min": 3.5,
+      "max": 4.5,
+      "label": "Tappet radius"
+    },
+    "camSR": {
+      "min": 3.5,
+      "max": 4.5,
+      "label": "Camshaft radius"
+    },
+    "webT": {
+      "min": 4,
+      "max": 6,
+      "label": "Crank web thickness"
+    },
+    "gT": {
+      "min": 5,
+      "max": 8,
+      "label": "Gear face width"
+    },
+    "rockW": {
+      "min": 7,
+      "max": 9,
+      "label": "Rocker width"
+    },
+    "gW": {
+      "min": 0.6,
+      "max": 1,
+      "label": "Web-to-rod gap"
+    }
+  },
+  "components": {
+    "gear": {
+      "params": {
+        "N": 12,
+        "m": 2.5,
+        "thick": 6
+      },
+      "steps": [
+        {
+          "op": "extrude",
+          "id": "tooth",
+          "profile": {
+            "plane": {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "x": [
+                1,
+                0,
+                0
+              ],
+              "y": [
+                0,
+                0,
+                1
+              ]
+            },
+            "outer": {
+              "kind": "polygon",
+              "points": [
+                [
+                  "-0.85*m",
+                  "m*N/2-1.25*m-0.6"
+                ],
+                [
+                  "0.85*m",
+                  "m*N/2-1.25*m-0.6"
+                ],
+                [
+                  "0.3*m",
+                  "m*N/2+m"
+                ],
+                [
+                  "-0.3*m",
+                  "m*N/2+m"
+                ]
+              ]
+            }
+          },
+          "distance": "thick",
+          "options": {
+            "symmetric": true
+          }
+        },
+        {
+          "op": "cylinder",
+          "id": "disc",
+          "radius": "m*N/2-1.25*m",
+          "height": "thick",
+          "origin": [
+            0,
+            "-thick/2",
+            0
+          ],
+          "axis": "y"
+        },
+        {
+          "op": "patternCircular",
+          "id": "teeth",
+          "target": "tooth",
+          "count": "N",
+          "axis": [
+            0,
+            1,
+            0
+          ]
+        },
+        {
+          "op": "union",
+          "id": "gear",
+          "bodies": [
+            "disc",
+            "teeth"
+          ],
+          "expect": {
+            "solids": 1,
+            "size": [
+              "m*N+2*m",
+              "thick",
+              "m*N+2*m"
+            ]
+          }
+        }
+      ],
+      "outputs": [
+        "gear"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "box",
+      "id": "caseOuter",
+      "size": [
+        "xR-xL+8",
+        "2*Yout",
+        "roofZ-floorZ+8"
+      ],
+      "origin": [
+        "xL-4",
+        "-Yout",
+        "floorZ-4"
+      ]
+    },
+    {
+      "op": "fillet",
+      "id": "caseR",
+      "target": "caseOuter",
+      "edges": "vertical",
+      "radius": 3
+    },
+    {
+      "op": "box",
+      "id": "colBlk",
+      "size": [
+        "bore/2+6+xp+8",
+        "2*Yout",
+        "zBlk-roofZ-3"
+      ],
+      "origin": [
+        "-(bore/2+6)",
+        "-Yout",
+        "roofZ+3"
+      ]
+    },
+    {
+      "op": "box",
+      "id": "guideCol",
+      "size": [
+        16,
+        16,
+        31
+      ],
+      "origin": [
+        "C-8",
+        -8,
+        "roofZ+3"
+      ]
+    },
+    {
+      "op": "union",
+      "id": "caseU",
+      "bodies": [
+        "caseR",
+        "colBlk",
+        "guideCol"
+      ]
+    },
+    {
+      "op": "box",
+      "id": "cav",
+      "size": [
+        "xR-xL",
+        "2*Yc",
+        "roofZ-floorZ"
+      ],
+      "origin": [
+        "xL",
+        "-Yc",
+        "floorZ"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "pistonBore",
+      "radius": "bore/2",
+      "height": "zBlk-roofZ+2",
+      "origin": [
+        0,
+        0,
+        "roofZ-2"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "mainBore",
+      "radius": "sR+cl",
+      "height": "2*Yout+2",
+      "origin": [
+        0,
+        "-Yout-1",
+        0
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "cylinder",
+      "id": "camBore",
+      "radius": "camSR+cl",
+      "height": "2*Yout+2",
+      "origin": [
+        "C",
+        "-Yout-1",
+        0
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "cylinder",
+      "id": "tapBore",
+      "radius": "tapR+cl",
+      "height": "guideTop-roofZ+3",
+      "origin": [
+        "C",
+        0,
+        "roofZ-2"
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "housing",
+      "target": "caseU",
+      "tool": [
+        "cav",
+        "pistonBore",
+        "mainBore",
+        "camBore",
+        "tapBore"
+      ],
+      "expect": {
+        "solids": 1,
+        "size": [
+          "xR-xL+8",
+          "2*Yout",
+          "zBlk-floorZ+4"
+        ],
+        "min": [
+          "xL-4",
+          "-Yout",
+          "floorZ-4"
+        ]
+      }
+    },
+    {
+      "op": "box",
+      "id": "plate",
+      "size": [
+        "bore/2+6+xp+8",
+        "2*Yout",
+        "hh"
+      ],
+      "origin": [
+        "-(bore/2+6)",
+        "-Yout",
+        "zBlk"
+      ]
+    },
+    {
+      "op": "hole",
+      "id": "plateH",
+      "target": "plate",
+      "face": "top",
+      "at": [
+        [
+          0,
+          0
+        ]
+      ],
+      "diameter": "2*(2.5+cl)"
+    },
+    {
+      "op": "cylinder",
+      "id": "recess",
+      "radius": 7.4,
+      "height": 3.5,
+      "origin": [
+        0,
+        0,
+        "zBlk-0.5"
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "plateR",
+      "target": "plateH",
+      "tool": "recess"
+    },
+    {
+      "op": "box",
+      "id": "post",
+      "repeat": 2,
+      "size": [
+        10,
+        5,
+        "zr+6-(zBlk+hh-1)"
+      ],
+      "origin": [
+        "xp-5",
+        "if($i==0, rockW/2+0.8, -(rockW/2+0.8+5))",
+        "zBlk+hh-1"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "rshaft",
+      "radius": 3,
+      "height": "rockW+2*(0.8+5)",
+      "center": true,
+      "origin": [
+        "xp",
+        0,
+        "zr"
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "union",
+      "id": "head",
+      "bodies": [
+        "plateR",
+        "post",
+        "rshaft"
+      ],
+      "expect": {
+        "solids": 1,
+        "min": [
+          "-(bore/2+6)",
+          "-Yout",
+          "zBlk"
+        ],
+        "size": [
+          "bore/2+6+xp+8",
+          "2*Yout",
+          "zr+6-zBlk"
+        ]
+      }
+    },
+    {
+      "op": "revolve",
+      "id": "valve00",
+      "profile": {
+        "plane": {
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ],
+          "y": [
+            0,
+            0,
+            1
+          ]
+        },
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              7,
+              2
+            ],
+            [
+              2.5,
+              2
+            ],
+            [
+              2.5,
+              "vLen"
+            ],
+            [
+              0,
+              "vLen"
+            ]
+          ]
+        }
+      },
+      "axis": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "op": "fillet",
+      "id": "valve0",
+      "target": "valve00",
+      "edges": "top",
+      "radius": 2.2,
+      "expect": {
+        "size": [
+          14,
+          14,
+          "vLen"
+        ],
+        "solids": 1
+      }
+    },
+    {
+      "op": "translate",
+      "id": "valve",
+      "target": "valve0",
+      "offset": [
+        0,
+        0,
+        "zBlk-1-lift"
+      ]
+    },
+    {
+      "op": "box",
+      "id": "rocker0",
+      "size": [
+        "C+9",
+        "rockW",
+        "rockT"
+      ],
+      "origin": [
+        -4,
+        "-rockW/2",
+        "zr-rockT/2"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "rockHole",
+      "radius": "3+cl",
+      "height": "rockW+2",
+      "center": true,
+      "origin": [
+        "xp",
+        0,
+        "zr"
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "subtract",
+      "id": "rocker1",
+      "target": "rocker0",
+      "tool": "rockHole",
+      "expect": {
+        "solids": 1,
+        "size": [
+          "C+9",
+          "rockW",
+          "rockT"
+        ]
+      }
+    },
+    {
+      "op": "rotate",
+      "id": "rocker",
+      "target": "rocker1",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        "xp",
+        0,
+        "zr"
+      ],
+      "angleDeg": "rockAng"
+    },
+    {
+      "op": "cylinder",
+      "id": "tap00",
+      "radius": "tapR",
+      "height": "ltap",
+      "origin": [
+        "C",
+        0,
+        0
+      ]
+    },
+    {
+      "op": "fillet",
+      "id": "tap0",
+      "target": "tap00",
+      "edges": "top",
+      "radius": 3.3,
+      "expect": {
+        "size": [
+          "2*tapR",
+          "2*tapR",
+          "ltap"
+        ]
+      }
+    },
+    {
+      "op": "translate",
+      "id": "tappet",
+      "target": "tap0",
+      "offset": [
+        0,
+        0,
+        "tapZ"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "camShaft",
+      "radius": "camSR",
+      "height": "shaftEnd+Yout+3",
+      "origin": [
+        0,
+        "-(Yout+3)",
+        0
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "cylinder",
+      "id": "camDisc",
+      "radius": "camR",
+      "height": 8,
+      "center": true,
+      "origin": [
+        "camE*sind(camPhase)",
+        0,
+        "camE*cosd(camPhase)"
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "use",
+      "id": "camGearU",
+      "component": "gear",
+      "params": {
+        "N": "teeth2",
+        "m": "module",
+        "thick": "gT"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "camGearP",
+      "target": "camGearU",
+      "offset": [
+        0,
+        "yg",
+        0
+      ]
+    },
+    {
+      "op": "union",
+      "id": "cam0",
+      "bodies": [
+        "camShaft",
+        "camDisc",
+        "camGearP"
+      ],
+      "expect": {
+        "solids": 1
+      }
+    },
+    {
+      "op": "rotate",
+      "id": "camRot",
+      "target": "cam0",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "angleDeg": "gearPh-motion/2"
+    },
+    {
+      "op": "translate",
+      "id": "camshaft",
+      "target": "camRot",
+      "offset": [
+        "C",
+        0,
+        0
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "webD",
+      "repeat": 2,
+      "radius": 10,
+      "height": "webT",
+      "center": true,
+      "origin": [
+        0,
+        "(2*$i-1)*(rodW/2+gW+webT/2)",
+        0
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "cylinder",
+      "id": "webB",
+      "repeat": 2,
+      "radius": 9,
+      "height": "webT",
+      "center": true,
+      "origin": [
+        0,
+        "(2*$i-1)*(rodW/2+gW+webT/2)",
+        "crankR"
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "cylinder",
+      "id": "lobe",
+      "repeat": 2,
+      "radius": 8,
+      "height": "webT",
+      "center": true,
+      "origin": [
+        0,
+        "(2*$i-1)*(rodW/2+gW+webT/2)",
+        "-(crankR-2)"
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "cylinder",
+      "id": "crankPin",
+      "radius": "sR",
+      "height": "2*(rodW/2+gW+webT)-1",
+      "center": true,
+      "origin": [
+        0,
+        0,
+        "crankR"
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "cylinder",
+      "id": "stubN",
+      "radius": "sR",
+      "height": "Yout+3-(rodW/2+gW+1)",
+      "origin": [
+        0,
+        "-(Yout+3)",
+        0
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "cylinder",
+      "id": "stubP",
+      "radius": "sR",
+      "height": "shaftEnd-(rodW/2+gW+1)",
+      "origin": [
+        0,
+        "rodW/2+gW+1",
+        0
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "use",
+      "id": "crGearU",
+      "component": "gear",
+      "params": {
+        "N": "teeth1",
+        "m": "module",
+        "thick": "gT"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "crGearP",
+      "target": "crGearU",
+      "offset": [
+        0,
+        "yg",
+        0
+      ]
+    },
+    {
+      "op": "union",
+      "id": "crank0",
+      "bodies": [
+        "webD",
+        "webB",
+        "lobe",
+        "crankPin",
+        "stubN",
+        "stubP",
+        "crGearP"
+      ],
+      "expect": {
+        "solids": 1
+      }
+    },
+    {
+      "op": "rotate",
+      "id": "crankshaft",
+      "target": "crank0",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "angleDeg": "motion"
+    },
+    {
+      "op": "extrude",
+      "id": "beam",
+      "profile": {
+        "plane": {
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ],
+          "y": [
+            0,
+            0,
+            1
+          ]
+        },
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              -8,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              3.5,
+              "rodLen"
+            ],
+            [
+              -3.5,
+              "rodLen"
+            ]
+          ]
+        }
+      },
+      "distance": "rodW*0.6",
+      "options": {
+        "symmetric": true
+      }
+    },
+    {
+      "op": "cylinder",
+      "id": "bigRing",
+      "radius": 9,
+      "height": "rodW",
+      "center": true,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "cylinder",
+      "id": "smallRing",
+      "radius": 5,
+      "height": "rodW",
+      "center": true,
+      "origin": [
+        0,
+        0,
+        "rodLen"
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "union",
+      "id": "rodBlank",
+      "bodies": [
+        "beam",
+        "bigRing",
+        "smallRing"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "boreBig",
+      "radius": "sR+cl",
+      "height": "rodW+2",
+      "center": true,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "cylinder",
+      "id": "boreSmall",
+      "radius": "pinR+cl",
+      "height": "rodW+2",
+      "center": true,
+      "origin": [
+        0,
+        0,
+        "rodLen"
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "subtract",
+      "id": "rod0",
+      "target": "rodBlank",
+      "tool": [
+        "boreBig",
+        "boreSmall"
+      ],
+      "expect": {
+        "solids": 1,
+        "min": [
+          -9,
+          "-rodW/2",
+          -9
+        ]
+      }
+    },
+    {
+      "op": "rotate",
+      "id": "rodTilt",
+      "target": "rod0",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "angleDeg": "-phi"
+    },
+    {
+      "op": "translate",
+      "id": "rod",
+      "target": "rodTilt",
+      "offset": [
+        "pinX",
+        0,
+        "pinZ"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "pOut",
+      "radius": "Rp",
+      "height": "skirt+crownH",
+      "origin": [
+        0,
+        0,
+        "-skirt"
+      ]
+    },
+    {
+      "op": "fillet",
+      "id": "pOutF",
+      "target": "pOut",
+      "edges": "top",
+      "radius": 1.5
+    },
+    {
+      "op": "cylinder",
+      "id": "pIn",
+      "radius": "Rp-3",
+      "height": "skirt+1+5.5",
+      "origin": [
+        0,
+        0,
+        "-skirt-1"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "pHole",
+      "radius": "pinR+cl",
+      "height": "2*Rp+2",
+      "center": true,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "cylinder",
+      "id": "gBlank",
+      "radius": "Rp+1",
+      "height": 1,
+      "origin": [
+        0,
+        0,
+        "pinR+cl+1.6"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "gCore",
+      "radius": "Rp-1.2",
+      "height": 5,
+      "origin": [
+        0,
+        0,
+        "pinR+cl+1.2"
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "gRing",
+      "target": "gBlank",
+      "tool": "gCore"
+    },
+    {
+      "op": "patternLinear",
+      "id": "gRings",
+      "target": "gRing",
+      "count": 2,
+      "step": [
+        0,
+        0,
+        2.4
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "piston0",
+      "target": "pOutF",
+      "tool": [
+        "pIn",
+        "pHole",
+        "gRings"
+      ],
+      "expect": {
+        "solids": 1,
+        "size": [
+          "2*Rp",
+          "2*Rp",
+          "skirt+crownH"
+        ],
+        "min": [
+          "-Rp",
+          "-Rp",
+          "-skirt"
+        ]
+      }
+    },
+    {
+      "op": "translate",
+      "id": "piston",
+      "target": "piston0",
+      "offset": [
+        0,
+        0,
+        "zp"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "pin0",
+      "radius": "pinR",
+      "height": "2*Rp-1",
+      "center": true,
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "axis": "y"
+    },
+    {
+      "op": "translate",
+      "id": "pin",
+      "target": "pin0",
+      "offset": [
+        0,
+        0,
+        "zp"
+      ]
+    },
+    {
+      "op": "group",
+      "id": "frame",
+      "members": [
+        "housing",
+        "head"
+      ],
+      "name": "Frame"
+    },
+    {
+      "op": "group",
+      "id": "valvetrain",
+      "members": [
+        "camshaft",
+        "tappet",
+        "rocker",
+        "valve"
+      ],
+      "name": "Valve train"
+    },
+    {
+      "op": "group",
+      "id": "drivetrain",
+      "members": [
+        "crankshaft",
+        "rod",
+        "piston",
+        "pin"
+      ],
+      "name": "Crank drive"
+    },
+    {
+      "op": "group",
+      "id": "machine",
+      "members": [
+        "frame",
+        "valvetrain",
+        "drivetrain"
+      ],
+      "name": "Engine"
+    }
+  ],
+  "outputs": [
+    "machine"
+  ],
+  "checks": [
+    {
+      "touching": [
+        "head",
+        "housing"
+      ],
+      "label": "head on block"
+    },
+    {
+      "clearance": [
+        "piston",
+        "housing"
+      ],
+      "min": "max(0.005, cl-0.13)",
+      "max": "cl+0.15",
+      "label": "piston in bore"
+    },
+    {
+      "clearance": [
+        "pin",
+        "piston"
+      ],
+      "min": "cl-0.1",
+      "max": "cl+0.15",
+      "label": "wrist pin"
+    },
+    {
+      "clearance": [
+        "rod",
+        "crankshaft"
+      ],
+      "min": "cl-0.1",
+      "max": "cl+0.15",
+      "label": "big end"
+    },
+    {
+      "clearance": [
+        "rod",
+        "pin"
+      ],
+      "min": "cl-0.1",
+      "max": "cl+0.15",
+      "label": "small end"
+    },
+    {
+      "clearance": [
+        "crankshaft",
+        "housing"
+      ],
+      "min": "cl-0.1",
+      "max": "cl+0.5",
+      "label": "main bearings"
+    },
+    {
+      "clearance": [
+        "valve",
+        "head"
+      ],
+      "min": "cl-0.1",
+      "max": "cl+0.15",
+      "label": "valve guide"
+    },
+    {
+      "clearance": [
+        "tappet",
+        "housing"
+      ],
+      "min": "cl-0.1",
+      "max": "cl+0.15",
+      "label": "tappet guide"
+    },
+    {
+      "clearance": [
+        "tappet",
+        "camshaft"
+      ],
+      "min": 0.05,
+      "max": 0.45,
+      "label": "cam lash"
+    },
+    {
+      "clearance": [
+        "tappet",
+        "rocker"
+      ],
+      "min": 0.03,
+      "max": 0.6,
+      "label": "rocker pushrod lash"
+    },
+    {
+      "clearance": [
+        "valve",
+        "rocker"
+      ],
+      "min": 0.03,
+      "max": 0.6,
+      "label": "rocker valve lash"
+    },
+    {
+      "clearance": [
+        "crankshaft",
+        "camshaft"
+      ],
+      "min": 0.1,
+      "label": "gear backlash"
+    },
+    {
+      "clearance": [
+        "piston",
+        "valve"
+      ],
+      "min": 0.5,
+      "label": "piston to valve"
+    },
+    {
+      "clearance": [
+        "rocker",
+        "head"
+      ],
+      "min": 0.05,
+      "label": "rocker free"
+    },
+    {
+      "minWall": "housing",
+      "min": 3
+    },
+    {
+      "minWall": "piston",
+      "min": 1.05
+    }
+  ]
+}

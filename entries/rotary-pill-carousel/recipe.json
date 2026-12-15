@@ -1,0 +1,694 @@
+{
+  "name": "Rotary pill carousel",
+  "params": {
+    "D": 70,
+    "carH": 14,
+    "n": 6,
+    "fit": 0.4,
+    "wall": 2.4,
+    "shaftR": 3,
+    "ribT": 1.6,
+    "floorT": 2,
+    "ringH": 1,
+    "keyDepth": 4,
+    "lidT": 2,
+    "topGap": 1.5,
+    "rim": 1.5,
+    "lipW": 1.6,
+    "lipD": 1,
+    "keyReach": "shaftR + 3",
+    "hubR": "keyReach + fit + 2.5",
+    "Rp": "D / 2 - fit - rim",
+    "h": "floorT + ringH + carH + topGap",
+    "postTop": "floorT + ringH + carH - keyDepth",
+    "Rm": "(hubR + Rp) / 2",
+    "winD": "min(0.7 * (Rp - hubR), 0.7 * (2 * Rm * sind(180 / n) - ribT))"
+  },
+  "paramMeta": {
+    "D": {
+      "min": 50,
+      "max": 110,
+      "label": "Cavity diameter"
+    },
+    "carH": {
+      "min": 10,
+      "max": 30,
+      "label": "Compartment height"
+    },
+    "n": {
+      "min": 3,
+      "max": 10,
+      "integer": true,
+      "label": "Compartments"
+    },
+    "fit": {
+      "min": 0.3,
+      "max": 0.8,
+      "label": "Running clearance"
+    },
+    "wall": {
+      "min": 1.6,
+      "max": 4,
+      "label": "Base wall"
+    },
+    "shaftR": {
+      "min": 2,
+      "max": 5,
+      "label": "Knob shaft radius"
+    }
+  },
+  "requires": [
+    {
+      "condition": "Rp - hubR > 6",
+      "message": "carousel too small for its hub"
+    }
+  ],
+  "components": {
+    "base": {
+      "params": {
+        "R": 35,
+        "wall": 2.4,
+        "h": 19.5,
+        "floorT": 2,
+        "ringH": 1,
+        "ringR": 14,
+        "post": 3,
+        "postTop": 15.5
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "outer",
+          "radius": "R + wall",
+          "height": "h"
+        },
+        {
+          "op": "cylinder",
+          "id": "cavity",
+          "radius": "R",
+          "height": "h",
+          "origin": [
+            0,
+            0,
+            "floorT"
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "cup",
+          "target": "outer",
+          "tool": "cavity",
+          "expect": {
+            "solids": 1,
+            "size": [
+              "2*(R+wall)",
+              "2*(R+wall)",
+              "h"
+            ]
+          }
+        },
+        {
+          "op": "extrude",
+          "id": "ringRaw",
+          "profile": {
+            "outer": {
+              "kind": "circle",
+              "radius": "ringR + 3"
+            },
+            "holes": [
+              {
+                "kind": "circle",
+                "radius": "ringR"
+              }
+            ]
+          },
+          "distance": "ringH + 0.5",
+          "options": {}
+        },
+        {
+          "op": "translate",
+          "id": "ringUp",
+          "target": "ringRaw",
+          "offset": [
+            0,
+            0,
+            "floorT - 0.5"
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "postRaw",
+          "radius": "post",
+          "height": "postTop - floorT + 0.5",
+          "origin": [
+            0,
+            0,
+            "floorT - 0.5"
+          ]
+        },
+        {
+          "op": "union",
+          "id": "body",
+          "bodies": [
+            "cup",
+            "ringUp",
+            "postRaw"
+          ],
+          "expect": {
+            "solids": 1,
+            "size": [
+              "2*(R+wall)",
+              "2*(R+wall)",
+              "h"
+            ],
+            "min": [
+              null,
+              null,
+              0
+            ]
+          }
+        }
+      ],
+      "outputs": [
+        "body"
+      ],
+      "anchors": {
+        "postTop": {
+          "at": [
+            0,
+            0,
+            "postTop"
+          ],
+          "dir": [
+            0,
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "carousel": {
+      "params": {
+        "R": 34.6,
+        "H": 14,
+        "hubR": 8.9,
+        "boreR": 3.4,
+        "n": 6,
+        "ribT": 1.6,
+        "rim": 1.5,
+        "pF": 2,
+        "slotW": 2,
+        "slotReach": 6.4,
+        "slotDepth": 4
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "disc",
+          "radius": "R",
+          "height": "H"
+        },
+        {
+          "op": "cylinder",
+          "id": "pocketDisc",
+          "radius": "R - rim",
+          "height": "H",
+          "origin": [
+            0,
+            0,
+            "pF"
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "hubCore",
+          "radius": "hubR",
+          "height": "H + 2",
+          "origin": [
+            0,
+            0,
+            -1
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "pocketRing",
+          "target": "pocketDisc",
+          "tool": "hubCore"
+        },
+        {
+          "op": "box",
+          "id": "ribRaw",
+          "size": [
+            "R",
+            "ribT",
+            "H + 2"
+          ],
+          "origin": [
+            0,
+            "-ribT / 2",
+            -1
+          ]
+        },
+        {
+          "op": "rotate",
+          "id": "rib",
+          "target": "ribRaw",
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "angleDeg": "180 / n"
+        },
+        {
+          "op": "patternCircular",
+          "id": "ribs",
+          "target": "rib",
+          "count": "n"
+        },
+        {
+          "op": "subtract",
+          "id": "pockets",
+          "target": "pocketRing",
+          "tool": "ribs"
+        },
+        {
+          "op": "subtract",
+          "id": "cells",
+          "target": "disc",
+          "tool": "pockets",
+          "expect": {
+            "solids": 1
+          }
+        },
+        {
+          "op": "cylinder",
+          "id": "bore",
+          "radius": "boreR",
+          "height": "H + 2",
+          "origin": [
+            0,
+            0,
+            -1
+          ]
+        },
+        {
+          "op": "box",
+          "id": "slot",
+          "size": [
+            "2 * slotReach",
+            "slotW",
+            "slotDepth + 1"
+          ],
+          "center": [
+            true,
+            true,
+            false
+          ],
+          "origin": [
+            0,
+            0,
+            "H - slotDepth"
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "body",
+          "target": "cells",
+          "tool": [
+            "bore",
+            "slot"
+          ],
+          "expect": {
+            "solids": 1,
+            "size": [
+              "2*R",
+              "2*R",
+              "H"
+            ]
+          }
+        }
+      ],
+      "outputs": [
+        "body"
+      ]
+    },
+    "knob": {
+      "params": {
+        "shaftR": 3,
+        "shaftLen": 20,
+        "keyReach": 6,
+        "keyW": 1.6,
+        "keyH": 3.7,
+        "headR": 9,
+        "headT": 5
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "shaft",
+          "radius": "shaftR",
+          "height": "shaftLen + 0.5"
+        },
+        {
+          "op": "box",
+          "id": "keys",
+          "size": [
+            "2 * keyReach",
+            "keyW",
+            "keyH"
+          ],
+          "center": [
+            true,
+            true,
+            false
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "head",
+          "radius": "headR",
+          "height": "headT",
+          "origin": [
+            0,
+            0,
+            "shaftLen"
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "gripCut",
+          "radius": 1.2,
+          "height": "headT + 2",
+          "origin": [
+            "headR",
+            0,
+            "shaftLen - 1"
+          ]
+        },
+        {
+          "op": "patternCircular",
+          "id": "grips",
+          "target": "gripCut",
+          "count": 12
+        },
+        {
+          "op": "union",
+          "id": "solid",
+          "bodies": [
+            "shaft",
+            "keys",
+            "head"
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "body",
+          "target": "solid",
+          "tool": "grips",
+          "expect": {
+            "solids": 1,
+            "size": [
+              null,
+              null,
+              "shaftLen + headT"
+            ],
+            "min": [
+              null,
+              null,
+              0
+            ]
+          }
+        }
+      ],
+      "outputs": [
+        "body"
+      ],
+      "anchors": {
+        "tip": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "use",
+      "id": "baseP",
+      "component": "base",
+      "params": {
+        "R": "D / 2",
+        "wall": "wall",
+        "h": "h",
+        "floorT": "floorT",
+        "ringH": "ringH",
+        "ringR": "Rp * 0.55",
+        "post": "shaftR",
+        "postTop": "postTop"
+      }
+    },
+    {
+      "op": "use",
+      "id": "carP",
+      "component": "carousel",
+      "params": {
+        "R": "D / 2 - fit",
+        "H": "carH",
+        "hubR": "hubR",
+        "boreR": "shaftR + fit",
+        "n": "n",
+        "ribT": "ribT",
+        "rim": "rim",
+        "slotW": "1.6 + 2 * fit",
+        "slotReach": "keyReach + fit",
+        "slotDepth": "keyDepth + fit"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "carousel",
+      "target": "carP",
+      "offset": [
+        0,
+        0,
+        "floorT + ringH"
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "wallProxy",
+      "profile": {
+        "outer": {
+          "kind": "circle",
+          "radius": "D / 2 + wall"
+        },
+        "holes": [
+          {
+            "kind": "circle",
+            "radius": "D / 2"
+          }
+        ]
+      },
+      "distance": "h",
+      "options": {}
+    },
+    {
+      "op": "cylinder",
+      "id": "lidDisc",
+      "radius": "D / 2 + wall",
+      "height": "lidT",
+      "origin": [
+        0,
+        0,
+        "h"
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "lipRaw",
+      "profile": {
+        "outer": {
+          "kind": "circle",
+          "radius": "D / 2 - fit"
+        },
+        "holes": [
+          {
+            "kind": "circle",
+            "radius": "D / 2 - fit - lipW"
+          }
+        ]
+      },
+      "distance": "lipD + 0.5",
+      "options": {}
+    },
+    {
+      "op": "translate",
+      "id": "lip",
+      "target": "lipRaw",
+      "offset": [
+        0,
+        0,
+        "h - lipD"
+      ]
+    },
+    {
+      "op": "union",
+      "id": "lidSolid",
+      "bodies": [
+        "lidDisc",
+        "lip"
+      ],
+      "expect": {
+        "solids": 1,
+        "min": [
+          null,
+          null,
+          "h - lipD"
+        ]
+      }
+    },
+    {
+      "op": "hole",
+      "id": "lidHoles",
+      "target": "lidSolid",
+      "face": "top",
+      "at": [
+        [
+          0,
+          0
+        ]
+      ],
+      "diameter": "2 * (shaftR + fit)"
+    },
+    {
+      "op": "hole",
+      "id": "lid",
+      "target": "lidHoles",
+      "face": "top",
+      "at": [
+        [
+          "Rm",
+          0
+        ]
+      ],
+      "diameter": "winD",
+      "expect": {
+        "solids": 1,
+        "size": [
+          "D + 2 * wall",
+          "D + 2 * wall",
+          "lidT + lipD"
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "knobP",
+      "component": "knob",
+      "params": {
+        "shaftR": "shaftR",
+        "shaftLen": "h + lidT + 0.6 - postTop",
+        "keyReach": "keyReach",
+        "keyH": "keyDepth - 0.3",
+        "headR": "hubR"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "knob",
+      "target": "knobP",
+      "anchor": "tip",
+      "to": "baseP.postTop"
+    },
+    {
+      "op": "group",
+      "id": "assembly",
+      "members": [
+        "baseP",
+        "carousel",
+        "lid",
+        "knob"
+      ],
+      "name": "Pill carousel"
+    }
+  ],
+  "outputs": [
+    "assembly"
+  ],
+  "checks": [
+    {
+      "touching": [
+        "carousel",
+        "baseP"
+      ],
+      "label": "carousel rests on base ring"
+    },
+    {
+      "touching": [
+        "lid",
+        "baseP"
+      ],
+      "label": "lid on rim"
+    },
+    {
+      "touching": [
+        "knob",
+        "baseP"
+      ],
+      "label": "knob on post"
+    },
+    {
+      "clearance": [
+        "carousel",
+        "wallProxy"
+      ],
+      "min": "fit - 0.1",
+      "max": "fit + 0.1",
+      "label": "carousel turns in cup wall"
+    },
+    {
+      "clearance": [
+        "lid",
+        "carousel"
+      ],
+      "min": 0.3,
+      "label": "lid above carousel"
+    },
+    {
+      "clearance": [
+        "lid",
+        "knob"
+      ],
+      "min": 0.25,
+      "label": "knob turns in lid"
+    },
+    {
+      "clearance": [
+        "knob",
+        "carousel"
+      ],
+      "min": "fit - 0.1",
+      "label": "keys and shaft in hub"
+    },
+    {
+      "minWall": "baseP",
+      "min": 1.4,
+      "label": "base wall"
+    },
+    {
+      "minWall": "carousel",
+      "min": 1.4,
+      "label": "carousel walls"
+    }
+  ]
+}

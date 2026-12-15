@@ -1,0 +1,1027 @@
+{
+  "name": "planetary-gearbox",
+  "params": {
+    "m": 1.5,
+    "Zs": 15,
+    "Zp": 12,
+    "N": 3,
+    "w": 8,
+    "bl": 0.3,
+    "wallR": 7,
+    "gz": 0.5,
+    "pc": 0.2,
+    "cc": 0.5,
+    "tf": 4,
+    "tc": 4,
+    "tl": 5,
+    "shaftExt": 10,
+    "outL": 14,
+    "withLid": 1,
+    "withFlange": 1,
+    "Zr": "Zs + 2*Zp",
+    "S": "Zs + Zr",
+    "a": "m*(Zs + Zp)/2",
+    "rpR": "m*Zr/2",
+    "rootR": "rpR + 1.25*m",
+    "rim": "rootR + wallR",
+    "Hr": "3*gz + w + tc",
+    "zg": "tf + gz",
+    "zc": "zg + w + gz",
+    "ztop": "tf + Hr",
+    "pinR": "0.5*m + 1",
+    "sR": "0.4*m*(Zs/2 - 1.25)",
+    "oR": "2 + m",
+    "rc": "rpR - m - cc",
+    "F": "2*rim + 16",
+    "rBolt": "rootR + wallR/2",
+    "th1": 0,
+    "th2": "360*round(S/N)/S",
+    "th3": "360*round(2*S/N)/S",
+    "th4": "360*round(3*S/N)/S"
+  },
+  "paramMeta": {
+    "m": {
+      "min": 1,
+      "max": 2.5,
+      "step": 0.25,
+      "label": "Module",
+      "group": "Gears"
+    },
+    "Zs": {
+      "min": 12,
+      "max": 24,
+      "integer": true,
+      "label": "Sun teeth",
+      "group": "Gears"
+    },
+    "Zp": {
+      "min": 12,
+      "max": 21,
+      "integer": true,
+      "label": "Planet teeth",
+      "group": "Gears"
+    },
+    "N": {
+      "min": 3,
+      "max": 4,
+      "integer": true,
+      "label": "Planets",
+      "group": "Gears"
+    },
+    "w": {
+      "min": 5,
+      "max": 15,
+      "label": "Face width",
+      "group": "Gears"
+    },
+    "bl": {
+      "min": 0.2,
+      "max": 0.5,
+      "label": "Backlash per mesh",
+      "group": "Fits"
+    },
+    "wallR": {
+      "min": 6,
+      "max": 12,
+      "label": "Ring wall",
+      "group": "Housing"
+    },
+    "gz": {
+      "min": 0.3,
+      "max": 1,
+      "label": "Axial gap",
+      "group": "Fits"
+    },
+    "pc": {
+      "min": 0.1,
+      "max": 0.4,
+      "label": "Pin clearance",
+      "group": "Fits"
+    },
+    "withLid": {
+      "min": 0,
+      "max": 1,
+      "integer": true,
+      "label": "Lid"
+    },
+    "withFlange": {
+      "min": 0,
+      "max": 1,
+      "integer": true,
+      "label": "Mounting flange"
+    }
+  },
+  "requires": [
+    {
+      "condition": "2*a*sind(180/N - 180/S) >= m*Zp + 2*m + 1",
+      "message": "the planets would collide: fewer planets or a larger sun"
+    },
+    {
+      "condition": "m*(Zp/2 - 1.25) - pinR - pc >= 1.5",
+      "message": "the planet is too small for its pin"
+    }
+  ],
+  "components": {
+    "gear": {
+      "params": {
+        "Z": 15,
+        "m": 1.5,
+        "w": 8,
+        "bl": 0.3,
+        "internal": 0,
+        "bore": 3,
+        "rim": 40,
+        "rp": "m*Z/2",
+        "rb": "rp*cosd(20)",
+        "rf": "rp - 1.25*m",
+        "hi": "if(internal, rp + 1.25*m, rp + m)",
+        "start": "if(internal, rp - m - 1, rf)",
+        "lo": "max(rb, start)",
+        "r0": "min(start, rb) - 0.5",
+        "R0": "lo",
+        "R1": "lo + (hi - lo)*0.25",
+        "R2": "lo + (hi - lo)*0.5",
+        "R3": "lo + (hi - lo)*0.75",
+        "R4": "hi",
+        "inv0": "tand(20) - 20*PI/180",
+        "half": "PI/(2*Z) + inv0 - if(internal, -1, 1)*bl/(4*rp)",
+        "x0": "min(1, rb/R0)",
+        "x1": "min(1, rb/R1)",
+        "x2": "min(1, rb/R2)",
+        "x3": "min(1, rb/R3)",
+        "x4": "min(1, rb/R4)",
+        "p0": "half - (sqrt(1 - x0*x0)/x0 - acosd(x0)*PI/180)",
+        "p1": "half - (sqrt(1 - x1*x1)/x1 - acosd(x1)*PI/180)",
+        "p2": "half - (sqrt(1 - x2*x2)/x2 - acosd(x2)*PI/180)",
+        "p3": "half - (sqrt(1 - x3*x3)/x3 - acosd(x3)*PI/180)",
+        "p4": "half - (sqrt(1 - x4*x4)/x4 - acosd(x4)*PI/180)"
+      },
+      "paramMeta": {
+        "internal": {
+          "min": 0,
+          "max": 1,
+          "integer": true
+        }
+      },
+      "steps": [
+        {
+          "op": "extrude",
+          "id": "tooth",
+          "distance": "w + 2*internal",
+          "profile": {
+            "plane": {
+              "origin": [
+                0,
+                0,
+                "-internal"
+              ],
+              "x": [
+                1,
+                0,
+                0
+              ],
+              "y": [
+                0,
+                1,
+                0
+              ]
+            },
+            "outer": {
+              "kind": "polygon",
+              "points": [
+                [
+                  "r0*cos(p0)",
+                  "-r0*sin(p0)"
+                ],
+                [
+                  "R0*cos(p0)",
+                  "-R0*sin(p0)"
+                ],
+                [
+                  "R1*cos(p1)",
+                  "-R1*sin(p1)"
+                ],
+                [
+                  "R2*cos(p2)",
+                  "-R2*sin(p2)"
+                ],
+                [
+                  "R3*cos(p3)",
+                  "-R3*sin(p3)"
+                ],
+                [
+                  "R4*cos(p4)",
+                  "-R4*sin(p4)"
+                ],
+                [
+                  "R4*cos(p4)",
+                  "R4*sin(p4)"
+                ],
+                [
+                  "R3*cos(p3)",
+                  "R3*sin(p3)"
+                ],
+                [
+                  "R2*cos(p2)",
+                  "R2*sin(p2)"
+                ],
+                [
+                  "R1*cos(p1)",
+                  "R1*sin(p1)"
+                ],
+                [
+                  "R0*cos(p0)",
+                  "R0*sin(p0)"
+                ],
+                [
+                  "r0*cos(p0)",
+                  "r0*sin(p0)"
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "patternCircular",
+          "id": "teeth",
+          "target": "tooth",
+          "count": "Z"
+        },
+        {
+          "op": "cylinder",
+          "id": "disc",
+          "radius": "rf",
+          "height": "w",
+          "when": "not internal"
+        },
+        {
+          "op": "union",
+          "id": "gearRaw",
+          "bodies": [
+            "disc",
+            "teeth"
+          ],
+          "when": "not internal"
+        },
+        {
+          "op": "hole",
+          "id": "bored",
+          "target": "gearRaw",
+          "face": "top",
+          "at": [
+            0,
+            0
+          ],
+          "diameter": "bore",
+          "when": "bore > 0"
+        },
+        {
+          "op": "cylinder",
+          "id": "blank",
+          "radius": "rim",
+          "height": "w",
+          "when": "internal"
+        },
+        {
+          "op": "cylinder",
+          "id": "boreCut",
+          "radius": "rp - m",
+          "height": "w + 2",
+          "origin": [
+            0,
+            0,
+            -1
+          ],
+          "when": "internal"
+        },
+        {
+          "op": "subtract",
+          "id": "ringBlank",
+          "target": "blank",
+          "tool": "boreCut"
+        },
+        {
+          "op": "subtract",
+          "id": "ring",
+          "target": "ringBlank",
+          "tool": "teeth"
+        },
+        {
+          "op": "union",
+          "id": "gear",
+          "bodies": [
+            "bored",
+            "ring"
+          ]
+        }
+      ],
+      "anchors": {
+        "top": {
+          "at": [
+            0,
+            0,
+            "w"
+          ],
+          "dir": [
+            0,
+            0,
+            1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        },
+        "bottom": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "carrier": {
+      "params": {
+        "a": 20,
+        "S": 54,
+        "N": 3,
+        "rc": 27,
+        "tc": 4,
+        "pinR": 1.75,
+        "pinL": 8.5,
+        "oR": 3.5,
+        "outL": 14
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "plate",
+          "radius": "rc",
+          "height": "tc"
+        },
+        {
+          "op": "chamfer",
+          "id": "plateEased",
+          "target": "plate",
+          "edges": {
+            "and": [
+              {
+                "radius": "rc"
+              },
+              {
+                "atZ": "tc"
+              }
+            ]
+          },
+          "distance": 0.6
+        },
+        {
+          "op": "cylinder",
+          "id": "pins",
+          "repeat": "N",
+          "radius": "pinR",
+          "height": "pinL + 0.5",
+          "origin": [
+            "a*cosd(360*round($i*S/N)/S)",
+            "a*sind(360*round($i*S/N)/S)",
+            "-pinL"
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "shaft",
+          "radius": "oR",
+          "height": "outL + 0.5",
+          "origin": [
+            0,
+            0,
+            "tc - 0.5"
+          ]
+        },
+        {
+          "op": "union",
+          "id": "joined",
+          "bodies": [
+            "plateEased",
+            "pins",
+            "shaft"
+          ],
+          "expect": {
+            "size": [
+              "2*rc",
+              "2*rc",
+              "pinL + tc + outL"
+            ],
+            "solids": 1
+          }
+        },
+        {
+          "op": "hole",
+          "id": "crossHole",
+          "target": "joined",
+          "at": [
+            0,
+            "-oR",
+            "tc + outL - 4"
+          ],
+          "direction": [
+            0,
+            1,
+            0
+          ],
+          "diameter": "0.5*oR"
+        }
+      ],
+      "anchors": {
+        "pin": {
+          "at": [
+            [
+              "a",
+              0,
+              0
+            ],
+            [
+              "a*cosd(360*round(S/N)/S)",
+              "a*sind(360*round(S/N)/S)",
+              0
+            ],
+            [
+              "a*cosd(360*round(2*S/N)/S)",
+              "a*sind(360*round(2*S/N)/S)",
+              0
+            ],
+            [
+              "a*cosd(360*round(3*S/N)/S)",
+              "a*sind(360*round(3*S/N)/S)",
+              0
+            ]
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "cylinder",
+      "id": "floor",
+      "radius": "rim",
+      "height": "tf"
+    },
+    {
+      "op": "use",
+      "id": "ringRaw",
+      "component": "gear",
+      "name": "Ring gear",
+      "params": {
+        "Z": "Zr",
+        "m": "m",
+        "w": "Hr",
+        "bl": "bl",
+        "internal": 1,
+        "rim": "rim",
+        "bore": 0
+      }
+    },
+    {
+      "op": "rotate",
+      "id": "ringPhased",
+      "target": "ringRaw",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "angleDeg": "180*(Zp + 1)/Zr"
+    },
+    {
+      "op": "translate",
+      "id": "ringAt",
+      "target": "ringPhased",
+      "offset": [
+        0,
+        0,
+        "tf"
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "flange",
+      "when": "withFlange",
+      "distance": "tf",
+      "profile": {
+        "outer": {
+          "kind": "roundedRect",
+          "width": "F",
+          "height": "F",
+          "radius": 6
+        }
+      }
+    },
+    {
+      "op": "union",
+      "id": "housingRaw",
+      "bodies": [
+        "floor",
+        "ringAt",
+        "flange"
+      ],
+      "expect": {
+        "size": [
+          "if(withFlange, F, 2*rim)",
+          "if(withFlange, F, 2*rim)",
+          "tf + Hr"
+        ],
+        "min": [
+          null,
+          null,
+          0
+        ],
+        "solids": 1
+      }
+    },
+    {
+      "op": "hole",
+      "id": "shaftBore",
+      "target": "housingRaw",
+      "face": "bottom",
+      "at": [
+        0,
+        0
+      ],
+      "diameter": "2*(sR + pc)"
+    },
+    {
+      "op": "hole",
+      "id": "lidTaps",
+      "target": "shaftBore",
+      "when": "withLid",
+      "size": "M3",
+      "fit": "tap",
+      "depth": 8,
+      "repeat": 4,
+      "at": [
+        "rBolt*cosd(45 + 90*$i)",
+        "rBolt*sind(45 + 90*$i)",
+        "ztop"
+      ],
+      "direction": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "op": "hole",
+      "id": "mountHoles",
+      "target": "lidTaps",
+      "when": "withFlange",
+      "size": "M4",
+      "counterbore": {
+        "diameter": 8,
+        "depth": 1.5
+      },
+      "at": [
+        [
+          "F/2 - 6",
+          "F/2 - 6",
+          "tf"
+        ],
+        [
+          "-F/2 + 6",
+          "F/2 - 6",
+          "tf"
+        ],
+        [
+          "-F/2 + 6",
+          "-F/2 + 6",
+          "tf"
+        ],
+        [
+          "F/2 - 6",
+          "-F/2 + 6",
+          "tf"
+        ]
+      ]
+    },
+    {
+      "op": "style",
+      "id": "housing",
+      "target": "mountHoles",
+      "name": "Housing with ring gear",
+      "color": "#d4a52a"
+    },
+    {
+      "op": "use",
+      "id": "sunGear",
+      "component": "gear",
+      "name": "Sun gear",
+      "params": {
+        "Z": "Zs",
+        "m": "m",
+        "w": "w",
+        "bl": "bl",
+        "bore": 0
+      }
+    },
+    {
+      "op": "translate",
+      "id": "sunAt",
+      "target": "sunGear",
+      "offset": [
+        0,
+        0,
+        "zg"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "sunShaft",
+      "radius": "sR",
+      "height": "shaftExt + zg + 0.5",
+      "origin": [
+        0,
+        0,
+        "-shaftExt"
+      ]
+    },
+    {
+      "op": "union",
+      "id": "sunJoined",
+      "bodies": [
+        "sunAt",
+        "sunShaft"
+      ],
+      "expect": {
+        "size": [
+          null,
+          null,
+          "shaftExt + zg + w"
+        ],
+        "min": [
+          null,
+          null,
+          "-shaftExt"
+        ],
+        "solids": 1
+      }
+    },
+    {
+      "op": "style",
+      "id": "sun",
+      "target": "sunJoined",
+      "name": "Sun gear + input shaft",
+      "color": "#4a7fd4"
+    },
+    {
+      "op": "use",
+      "id": "carrierPart",
+      "component": "carrier",
+      "name": "Planet carrier",
+      "params": {
+        "a": "a",
+        "S": "S",
+        "N": "N",
+        "rc": "rc",
+        "tc": "tc",
+        "pinR": "pinR",
+        "pinL": "w + gz",
+        "oR": "oR",
+        "outL": "outL"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "carrier",
+      "target": "carrierPart",
+      "offset": [
+        0,
+        0,
+        "zc"
+      ],
+      "expect": {
+        "size": [
+          "2*rc",
+          "2*rc",
+          "w + gz + tc + outL"
+        ],
+        "min": [
+          "-rc",
+          "-rc",
+          "zg"
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "planetGear",
+      "component": "gear",
+      "name": "Planet gear",
+      "params": {
+        "Z": "Zp",
+        "m": "m",
+        "w": "w",
+        "bl": "bl",
+        "bore": "2*(pinR + pc)"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "planet1",
+      "target": "planetGear",
+      "anchor": "top",
+      "to": "carrier.pin[1]",
+      "offset": "gz",
+      "spin": "-(th1 + 180 - 180/Zp + th1*Zs/Zp)",
+      "expect": {
+        "min": [
+          null,
+          null,
+          "zg"
+        ],
+        "size": [
+          null,
+          null,
+          "w"
+        ]
+      }
+    },
+    {
+      "op": "attach",
+      "id": "planet2",
+      "target": "planetGear",
+      "anchor": "top",
+      "to": "carrier.pin[2]",
+      "offset": "gz",
+      "spin": "-(th2 + 180 - 180/Zp + th2*Zs/Zp)"
+    },
+    {
+      "op": "attach",
+      "id": "planet3",
+      "target": "planetGear",
+      "anchor": "top",
+      "to": "carrier.pin[3]",
+      "offset": "gz",
+      "spin": "-(th3 + 180 - 180/Zp + th3*Zs/Zp)"
+    },
+    {
+      "op": "use",
+      "id": "planetGear4",
+      "when": "N >= 4",
+      "component": "gear",
+      "name": "Planet gear",
+      "params": {
+        "Z": "Zp",
+        "m": "m",
+        "w": "w",
+        "bl": "bl",
+        "bore": "2*(pinR + pc)"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "planet4",
+      "target": "planetGear4",
+      "anchor": "top",
+      "to": "carrier.pin[4]",
+      "offset": "gz",
+      "spin": "-(th4 + 180 - 180/Zp + th4*Zs/Zp)"
+    },
+    {
+      "op": "group",
+      "id": "outputStage",
+      "name": "Output stage (carrier + planets)",
+      "members": [
+        "carrier",
+        "planet1",
+        "planet2",
+        "planet3",
+        "planet4"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "lidDisc",
+      "when": "withLid",
+      "radius": "rim",
+      "height": "tl",
+      "origin": [
+        0,
+        0,
+        "ztop"
+      ]
+    },
+    {
+      "op": "hole",
+      "id": "lidBore",
+      "target": "lidDisc",
+      "face": "top",
+      "at": [
+        0,
+        0
+      ],
+      "diameter": "2*(oR + 0.3)"
+    },
+    {
+      "op": "hole",
+      "id": "lidBolts",
+      "target": "lidBore",
+      "face": "top",
+      "size": "M3",
+      "counterbore": true,
+      "at": [
+        [
+          "rBolt*cosd(45)",
+          "rBolt*sind(45)"
+        ],
+        [
+          "rBolt*cosd(135)",
+          "rBolt*sind(135)"
+        ],
+        [
+          "rBolt*cosd(225)",
+          "rBolt*sind(225)"
+        ],
+        [
+          "rBolt*cosd(315)",
+          "rBolt*sind(315)"
+        ]
+      ]
+    },
+    {
+      "op": "style",
+      "id": "lid",
+      "target": "lidBolts",
+      "name": "Lid",
+      "color": "#8a8f98",
+      "expect": {
+        "size": [
+          "2*rim",
+          "2*rim",
+          "tl"
+        ],
+        "min": [
+          null,
+          null,
+          "ztop"
+        ]
+      }
+    }
+  ],
+  "outputs": [
+    "housing",
+    "sun",
+    "outputStage",
+    "lid"
+  ],
+  "checks": [
+    {
+      "label": "sun/planet 1 mesh",
+      "clearance": [
+        "sun",
+        "planet1"
+      ],
+      "min": 0.03
+    },
+    {
+      "label": "sun/planet 2 mesh",
+      "clearance": [
+        "sun",
+        "planet2"
+      ],
+      "min": 0.03
+    },
+    {
+      "label": "sun/planet 3 mesh",
+      "clearance": [
+        "sun",
+        "planet3"
+      ],
+      "min": 0.03
+    },
+    {
+      "label": "sun/planet 4 mesh",
+      "clearance": [
+        "sun",
+        "planet4"
+      ],
+      "min": 0.03
+    },
+    {
+      "label": "planet 1/ring mesh",
+      "clearance": [
+        "planet1",
+        "housing"
+      ],
+      "min": 0.03
+    },
+    {
+      "label": "planet 2/ring mesh",
+      "clearance": [
+        "planet2",
+        "housing"
+      ],
+      "min": 0.03
+    },
+    {
+      "label": "planet 3/ring mesh",
+      "clearance": [
+        "planet3",
+        "housing"
+      ],
+      "min": 0.03
+    },
+    {
+      "label": "planet 4/ring mesh",
+      "clearance": [
+        "planet4",
+        "housing"
+      ],
+      "min": 0.03
+    },
+    {
+      "label": "planet on its pin",
+      "clearance": [
+        "planet1",
+        "carrier"
+      ],
+      "min": "min(pc, gz) - 0.05",
+      "max": "min(pc, gz) + 0.05"
+    },
+    {
+      "label": "neighbouring planets",
+      "clearance": [
+        "planet1",
+        "planet2"
+      ],
+      "min": 0.5
+    },
+    {
+      "label": "carrier turns in the ring",
+      "clearance": [
+        "carrier",
+        "housing"
+      ],
+      "min": "min(cc, gz) - 0.05"
+    },
+    {
+      "label": "sun shaft in the floor bore",
+      "clearance": [
+        "sun",
+        "housing"
+      ],
+      "min": "min(pc, gz) - 0.05",
+      "max": "max(pc, gz) + 0.05"
+    },
+    {
+      "label": "sun below the carrier",
+      "clearance": [
+        "sun",
+        "carrier"
+      ],
+      "min": "gz - 0.05"
+    },
+    {
+      "label": "lid on the ring",
+      "touching": [
+        "lid",
+        "housing"
+      ]
+    },
+    {
+      "label": "lid holds the carrier",
+      "clearance": [
+        "lid",
+        "carrier"
+      ],
+      "min": "min(gz, 0.3) - 0.05",
+      "max": "gz + 0.05"
+    },
+    {
+      "label": "housing walls (ring tooth tip land ~0.9 m)",
+      "minWall": "housing",
+      "min": "min(1.2, 0.9*m)"
+    }
+  ]
+}

@@ -1,0 +1,1590 @@
+{
+  "name": "Geneva indexing drive",
+  "params": {
+    "motion": 150,
+    "n": 6,
+    "C": 66,
+    "pinD": 8,
+    "tw": 8,
+    "dialR": 20,
+    "wheelHub": 1,
+    "gap": 1,
+    "slotClr": 0.4,
+    "lockClr": 0.5,
+    "reliefClr": 1,
+    "tb": 10,
+    "tc": 6,
+    "tbr": 10,
+    "af": 10,
+    "knobR": 6,
+    "knobH": 18,
+    "dialT": 5,
+    "hcT": 6,
+    "shaftR": "bearing('608', 'id') / 2",
+    "bw": "bearing('608', 'width')",
+    "pinR": "pinD / 2",
+    "beta": "90 - 180 / n",
+    "a": "C * sind(180 / n)",
+    "R": "C * cosd(180 / n)",
+    "slotHW": "pinR + slotClr",
+    "Rw": "sqrt(R * R + slotHW * slotHW)",
+    "rl": "sqrt(C * C + Rw * Rw - 2 * C * Rw * cosd(0.6 * 180 / n))",
+    "Rl": "rl - lockClr",
+    "d0": "C - a - 1",
+    "armHW": "pinR + 3",
+    "reach": "a + armHW",
+    "t": "motion - 180",
+    "rotW": "if(abs(t) <= beta, -atan2d(a * sind(t), C - a * cosd(t)), if(t > 0, -180 / n, 180 / n))",
+    "zArm": "tb + gap",
+    "zWheel": "zArm + tc + gap",
+    "zBridge": "zWheel + tw + gap",
+    "zTop": "zBridge + tbr",
+    "Rmax": "max(Rw, reach)",
+    "postR": "af / sqrt(3)",
+    "k": "(Rmax + postR + 4) / sqrt(2)",
+    "px": "C / 2 + k",
+    "py": "k",
+    "plateL": "2 * (px + af / 2 + 7)",
+    "plateW": "2 * (py + af / 2 + 7)",
+    "handLen": "C - dialR - knobR - 5",
+    "hubR": "shaftR + 5",
+    "bridgeWindow": 1,
+    "wheelHubR": "shaftR + 4"
+  },
+  "paramMeta": {
+    "motion": {
+      "min": 0,
+      "max": 360,
+      "step": 1,
+      "label": "Crank angle (deg)",
+      "group": "Motion"
+    },
+    "n": {
+      "min": 4,
+      "max": 6,
+      "integer": true,
+      "label": "Slots in the wheel",
+      "group": "Geneva"
+    },
+    "C": {
+      "min": 60,
+      "max": 90,
+      "label": "Centre distance",
+      "group": "Geneva"
+    },
+    "pinD": {
+      "min": 6,
+      "max": 10,
+      "label": "Drive pin diameter",
+      "group": "Geneva"
+    },
+    "tw": {
+      "min": 5,
+      "max": 12,
+      "label": "Wheel thickness",
+      "group": "Geneva"
+    },
+    "dialR": {
+      "min": 14,
+      "max": 24,
+      "label": "Dial radius",
+      "group": "Output"
+    },
+    "wheelHub": {
+      "min": 0,
+      "max": 1,
+      "integer": true,
+      "label": "Wheel hub",
+      "group": "Output"
+    },
+    "bridgeWindow": {
+      "min": 0,
+      "max": 1,
+      "integer": true,
+      "label": "Viewing windows in the bridge",
+      "group": "Frame"
+    }
+  },
+  "requires": [
+    {
+      "condition": "C - Rw - reliefClr - shaftR >= 2",
+      "message": "the locking disc hub would get thinner than 2 mm"
+    },
+    {
+      "condition": "handLen >= hubR + knobR + 2",
+      "message": "the hand crank would be too short for its knob"
+    }
+  ],
+  "components": {
+    "frame": {
+      "params": {
+        "L": 180,
+        "W": 120,
+        "t": 10,
+        "C": 66,
+        "px": 70,
+        "py": 40,
+        "bw": 7,
+        "af": 10,
+        "window": 0
+      },
+      "steps": [
+        {
+          "op": "box",
+          "id": "plate",
+          "size": [
+            "L",
+            "W",
+            "t"
+          ],
+          "center": [
+            true,
+            true,
+            false
+          ]
+        },
+        {
+          "op": "fillet",
+          "id": "rounded",
+          "target": "plate",
+          "edges": "vertical",
+          "radius": 8
+        },
+        {
+          "op": "part",
+          "id": "seat",
+          "kind": "bearing",
+          "designation": "608",
+          "mode": "pocket",
+          "throughBoreDepth": "t - bw + 1"
+        },
+        {
+          "op": "translate",
+          "id": "seatAt",
+          "target": "seat",
+          "offset": [
+            "-C / 2",
+            0,
+            "t - bw"
+          ]
+        },
+        {
+          "op": "patternLinear",
+          "id": "seats",
+          "target": "seatAt",
+          "count": 2,
+          "step": [
+            "C",
+            0,
+            0
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "seated",
+          "target": "rounded",
+          "tool": "seats"
+        },
+        {
+          "op": "extrude",
+          "id": "winRaw",
+          "distance": "t + 2",
+          "when": "window",
+          "profile": {
+            "outer": {
+              "kind": "roundedRect",
+              "width": "2 * (px - af / 2 - 6)",
+              "height": "py + af / 2 - 1 - 17",
+              "radius": 6,
+              "center": [
+                0,
+                "(py + af / 2 - 1 + 17) / 2"
+              ]
+            }
+          }
+        },
+        {
+          "op": "patternLinear",
+          "id": "winPair",
+          "target": "winRaw",
+          "count": 2,
+          "step": [
+            0,
+            "-(py + af / 2 - 1 + 17)",
+            0
+          ]
+        },
+        {
+          "op": "translate",
+          "id": "winCut",
+          "target": "winPair",
+          "offset": [
+            0,
+            0,
+            -1
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "windowed",
+          "target": "seated",
+          "tool": "winCut"
+        },
+        {
+          "op": "hole",
+          "id": "bolted",
+          "target": "windowed",
+          "face": {
+            "near": [
+              "px",
+              "py",
+              "t"
+            ]
+          },
+          "size": "M4",
+          "counterbore": true,
+          "at": [
+            [
+              "-px",
+              "-py"
+            ],
+            [
+              "px",
+              "-py"
+            ],
+            [
+              "-px",
+              "py"
+            ],
+            [
+              "px",
+              "py"
+            ]
+          ]
+        }
+      ],
+      "anchors": {
+        "drive": {
+          "at": [
+            "-C / 2",
+            0,
+            "t"
+          ],
+          "dir": [
+            0,
+            0,
+            1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        },
+        "output": {
+          "at": [
+            "C / 2",
+            0,
+            "t"
+          ],
+          "dir": [
+            0,
+            0,
+            1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "post": {
+      "params": {
+        "h": 30,
+        "af": 10,
+        "tap": 3.3
+      },
+      "steps": [
+        {
+          "op": "extrude",
+          "id": "hex",
+          "distance": "h",
+          "profile": {
+            "outer": {
+              "kind": "polygon",
+              "points": [
+                [
+                  "af / sqrt(3)",
+                  0
+                ],
+                [
+                  "af / sqrt(3) / 2",
+                  "af / 2"
+                ],
+                [
+                  "-af / sqrt(3) / 2",
+                  "af / 2"
+                ],
+                [
+                  "-af / sqrt(3)",
+                  0
+                ],
+                [
+                  "-af / sqrt(3) / 2",
+                  "-af / 2"
+                ],
+                [
+                  "af / sqrt(3) / 2",
+                  "-af / 2"
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "chamfer",
+          "id": "eased",
+          "target": "hex",
+          "edges": {
+            "or": [
+              {
+                "and": [
+                  "top",
+                  "lines"
+                ]
+              },
+              {
+                "and": [
+                  "bottom",
+                  "lines"
+                ]
+              }
+            ]
+          },
+          "distance": 0.6
+        },
+        {
+          "op": "hole",
+          "id": "tapTop",
+          "target": "eased",
+          "face": "top",
+          "at": [
+            0,
+            0
+          ],
+          "diameter": "tap",
+          "depth": 8
+        },
+        {
+          "op": "hole",
+          "id": "tapped",
+          "target": "tapTop",
+          "face": "bottom",
+          "at": [
+            0,
+            0
+          ],
+          "diameter": "tap",
+          "depth": 8
+        },
+        {
+          "op": "style",
+          "id": "styled",
+          "target": "tapped",
+          "name": "Standoff",
+          "color": "#b0b4ba"
+        }
+      ]
+    },
+    "driver": {
+      "params": {
+        "a": 33,
+        "armHW": 7,
+        "tc": 6,
+        "pinR": 4,
+        "pinH": 9,
+        "shaftR": 4
+      },
+      "steps": [
+        {
+          "op": "extrude",
+          "id": "arm",
+          "distance": "tc",
+          "profile": {
+            "outer": {
+              "kind": "slot",
+              "length": "a + 2 * armHW",
+              "width": "2 * armHW",
+              "center": [
+                "a / 2",
+                0
+              ]
+            },
+            "holes": [
+              {
+                "kind": "circle",
+                "radius": "shaftR"
+              }
+            ]
+          }
+        },
+        {
+          "op": "cylinder",
+          "id": "pin",
+          "radius": "pinR",
+          "height": "pinH + 0.5",
+          "origin": [
+            "a",
+            0,
+            "tc - 0.5"
+          ]
+        },
+        {
+          "op": "union",
+          "id": "armPin",
+          "bodies": [
+            "arm",
+            "pin"
+          ],
+          "expect": {
+            "solids": 1
+          }
+        },
+        {
+          "op": "chamfer",
+          "id": "eased",
+          "target": "armPin",
+          "edges": "top",
+          "distance": 0.6
+        },
+        {
+          "op": "style",
+          "id": "styled",
+          "target": "eased",
+          "name": "Drive crank with pin",
+          "color": "#d97706"
+        }
+      ],
+      "anchors": {
+        "hub": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "lockDisc": {
+      "params": {
+        "Rl": 20,
+        "C": 66,
+        "Rw": 57,
+        "relief": 1,
+        "h": 9,
+        "shaftR": 4
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "disc",
+          "radius": "Rl",
+          "height": "h"
+        },
+        {
+          "op": "cylinder",
+          "id": "reliefCut",
+          "radius": "Rw + relief",
+          "height": "h + 2",
+          "origin": [
+            "C",
+            0,
+            -1
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "relieved",
+          "target": "disc",
+          "tool": "reliefCut"
+        },
+        {
+          "op": "hole",
+          "id": "bored",
+          "target": "relieved",
+          "face": "top",
+          "at": [
+            0,
+            0
+          ],
+          "diameter": "2 * shaftR"
+        },
+        {
+          "op": "style",
+          "id": "styled",
+          "target": "bored",
+          "name": "Locking disc",
+          "color": "#7c3aed"
+        }
+      ],
+      "anchors": {
+        "hub": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "wheel": {
+      "params": {
+        "n": 6,
+        "C": 66,
+        "Rw": 57,
+        "slotHW": 4.4,
+        "d0": 32,
+        "rl": 20,
+        "tw": 8,
+        "shaftR": 4,
+        "hub": 1,
+        "hubR": 8,
+        "hubH": 7
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "disc",
+          "radius": "Rw",
+          "height": "tw"
+        },
+        {
+          "op": "chamfer",
+          "id": "discEased",
+          "target": "disc",
+          "edges": "circles",
+          "distance": 0.6
+        },
+        {
+          "op": "extrude",
+          "id": "slotRaw",
+          "distance": "tw + 2",
+          "profile": {
+            "outer": {
+              "kind": "slot",
+              "length": "Rw + 5 - d0 + slotHW",
+              "width": "2 * slotHW",
+              "center": [
+                "-(Rw + 5 + d0 - slotHW) / 2",
+                0
+              ]
+            }
+          }
+        },
+        {
+          "op": "translate",
+          "id": "slotCut",
+          "target": "slotRaw",
+          "offset": [
+            0,
+            0,
+            -1
+          ]
+        },
+        {
+          "op": "patternCircular",
+          "id": "slots",
+          "target": "slotCut",
+          "count": "n"
+        },
+        {
+          "op": "cylinder",
+          "id": "lockCut",
+          "radius": "rl",
+          "height": "tw + 2",
+          "origin": [
+            "-C * cosd(180 / n)",
+            "-C * sind(180 / n)",
+            -1
+          ]
+        },
+        {
+          "op": "patternCircular",
+          "id": "locks",
+          "target": "lockCut",
+          "count": "n"
+        },
+        {
+          "op": "subtract",
+          "id": "slotted",
+          "target": "discEased",
+          "tool": "slots"
+        },
+        {
+          "op": "subtract",
+          "id": "lobed",
+          "target": "slotted",
+          "tool": "locks"
+        },
+        {
+          "op": "cylinder",
+          "id": "hubCyl",
+          "radius": "hubR",
+          "height": "hubH + 0.5",
+          "origin": [
+            0,
+            0,
+            "-hubH"
+          ],
+          "when": "hub"
+        },
+        {
+          "op": "union",
+          "id": "withHub",
+          "bodies": [
+            "lobed",
+            "hubCyl"
+          ]
+        },
+        {
+          "op": "hole",
+          "id": "bored",
+          "target": "withHub",
+          "at": [
+            0,
+            0,
+            "tw"
+          ],
+          "direction": [
+            0,
+            0,
+            -1
+          ],
+          "diameter": "2 * shaftR"
+        },
+        {
+          "op": "style",
+          "id": "styled",
+          "target": "bored",
+          "name": "Geneva wheel",
+          "color": "#2563eb"
+        }
+      ],
+      "anchors": {
+        "hub": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "handCrank": {
+      "params": {
+        "len": 30,
+        "hubR": 8,
+        "th": 6,
+        "knobR": 6,
+        "knobH": 18,
+        "shaftR": 4
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "hub",
+          "radius": "hubR",
+          "height": "th + 4"
+        },
+        {
+          "op": "extrude",
+          "id": "arm",
+          "distance": "th",
+          "profile": {
+            "outer": {
+              "kind": "slot",
+              "length": "len + 2 * min(knobR + 1, hubR - 1)",
+              "width": "2 * min(knobR + 1, hubR - 1)",
+              "center": [
+                "len / 2",
+                0
+              ]
+            }
+          }
+        },
+        {
+          "op": "revolve",
+          "id": "knob",
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "origin": [
+            "len",
+            0,
+            0
+          ],
+          "profile": {
+            "plane": {
+              "origin": [
+                "len",
+                0,
+                "th - 0.5"
+              ],
+              "x": [
+                1,
+                0,
+                0
+              ],
+              "y": [
+                0,
+                0,
+                1
+              ]
+            },
+            "outer": {
+              "kind": "path",
+              "points": [
+                [
+                  0,
+                  0
+                ],
+                {
+                  "at": [
+                    "knobR",
+                    0
+                  ],
+                  "fillet": 0
+                },
+                {
+                  "at": [
+                    "knobR * 0.75",
+                    "knobH"
+                  ],
+                  "fillet": "knobR * 0.3"
+                },
+                [
+                  0,
+                  "knobH"
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "union",
+          "id": "joined",
+          "bodies": [
+            "hub",
+            "arm",
+            "knob"
+          ],
+          "expect": {
+            "solids": 1
+          }
+        },
+        {
+          "op": "hole",
+          "id": "bored",
+          "target": "joined",
+          "at": [
+            0,
+            0,
+            "th + 4"
+          ],
+          "direction": [
+            0,
+            0,
+            -1
+          ],
+          "diameter": "2 * shaftR"
+        },
+        {
+          "op": "style",
+          "id": "styled",
+          "target": "bored",
+          "name": "Hand crank",
+          "color": "#dc2626"
+        }
+      ],
+      "anchors": {
+        "hub": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "dial": {
+      "params": {
+        "r": 20,
+        "th": 5,
+        "n": 6,
+        "shaftR": 4
+      },
+      "steps": [
+        {
+          "op": "revolve",
+          "id": "disc",
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "profile": {
+            "plane": {
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "x": [
+                1,
+                0,
+                0
+              ],
+              "y": [
+                0,
+                0,
+                1
+              ]
+            },
+            "outer": {
+              "kind": "polygon",
+              "points": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  "r",
+                  0
+                ],
+                [
+                  "r",
+                  "th - 1.5"
+                ],
+                [
+                  "r - 1.5",
+                  "th"
+                ],
+                [
+                  0,
+                  "th"
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "box",
+          "id": "mark",
+          "size": [
+            4,
+            1.2,
+            2
+          ],
+          "center": [
+            false,
+            true,
+            false
+          ],
+          "origin": [
+            "r - 5",
+            0,
+            "th - 1"
+          ]
+        },
+        {
+          "op": "patternCircular",
+          "id": "marks",
+          "target": "mark",
+          "count": "n",
+          "angleDeg": 360
+        },
+        {
+          "op": "subtract",
+          "id": "marked",
+          "target": "disc",
+          "tool": "marks"
+        },
+        {
+          "op": "extrude",
+          "id": "pointerRaw",
+          "distance": 2,
+          "profile": {
+            "outer": {
+              "kind": "polygon",
+              "points": [
+                [
+                  "-r + 6",
+                  0
+                ],
+                [
+                  "-shaftR - 2",
+                  3
+                ],
+                [
+                  "-shaftR - 2",
+                  -3
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "op": "translate",
+          "id": "pointer",
+          "target": "pointerRaw",
+          "offset": [
+            0,
+            0,
+            "th - 0.5"
+          ]
+        },
+        {
+          "op": "union",
+          "id": "withPointer",
+          "bodies": [
+            "marked",
+            "pointer"
+          ]
+        },
+        {
+          "op": "hole",
+          "id": "bored",
+          "target": "withPointer",
+          "at": [
+            0,
+            0,
+            "th + 1.5"
+          ],
+          "direction": [
+            0,
+            0,
+            -1
+          ],
+          "diameter": "2 * shaftR"
+        },
+        {
+          "op": "style",
+          "id": "styled",
+          "target": "bored",
+          "name": "Index dial",
+          "color": "#16a34a"
+        }
+      ],
+      "anchors": {
+        "hub": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            0,
+            0,
+            -1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "shaft": {
+      "params": {
+        "x": 0,
+        "r": 4,
+        "z0": 3.5,
+        "len": 44,
+        "zA": 11,
+        "zB": 17,
+        "zC": 38
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "rod",
+          "radius": "r",
+          "height": "len",
+          "origin": [
+            "x",
+            0,
+            "z0"
+          ]
+        },
+        {
+          "op": "chamfer",
+          "id": "eased",
+          "target": "rod",
+          "edges": "circles",
+          "distance": 0.5
+        },
+        {
+          "op": "style",
+          "id": "styled",
+          "target": "eased",
+          "color": "#6b7280"
+        }
+      ],
+      "anchors": {
+        "seat": {
+          "at": [
+            [
+              "x",
+              0,
+              "zA"
+            ],
+            [
+              "x",
+              0,
+              "zB"
+            ],
+            [
+              "x",
+              0,
+              "zC"
+            ]
+          ],
+          "dir": [
+            0,
+            0,
+            1
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "use",
+      "id": "base",
+      "component": "frame",
+      "name": "Base plate",
+      "params": {
+        "L": "plateL",
+        "W": "plateW",
+        "t": "tb",
+        "C": "C",
+        "px": "px",
+        "py": "py",
+        "bw": "bw",
+        "af": "af",
+        "window": 0
+      },
+      "expect": {
+        "size": [
+          "plateL",
+          "plateW",
+          "tb"
+        ],
+        "min": [
+          "-plateL / 2",
+          "-plateW / 2",
+          0
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "bridgeRaw",
+      "component": "frame",
+      "name": "Bridge plate",
+      "params": {
+        "L": "plateL",
+        "W": "plateW",
+        "t": "tbr",
+        "C": "C",
+        "px": "px",
+        "py": "py",
+        "bw": "bw",
+        "af": "af",
+        "window": "bridgeWindow"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "bridge",
+      "target": "bridgeRaw",
+      "offset": [
+        0,
+        0,
+        "zBridge"
+      ],
+      "expect": {
+        "min": [
+          null,
+          null,
+          "zBridge"
+        ],
+        "size": [
+          null,
+          null,
+          "tbr"
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "post",
+      "component": "post",
+      "params": {
+        "h": "zBridge - tb",
+        "af": "af"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "postAt",
+      "target": "post",
+      "offset": [
+        "-px",
+        "-py",
+        "tb"
+      ]
+    },
+    {
+      "op": "patternLinear",
+      "id": "posts",
+      "target": "postAt",
+      "count": 2,
+      "step": [
+        "2 * px",
+        0,
+        0
+      ],
+      "count2": 2,
+      "step2": [
+        0,
+        "2 * py",
+        0
+      ],
+      "expect": {
+        "min": [
+          null,
+          null,
+          "tb"
+        ],
+        "size": [
+          null,
+          null,
+          "zBridge - tb"
+        ]
+      }
+    },
+    {
+      "op": "part",
+      "id": "bearing",
+      "kind": "bearing",
+      "designation": "608"
+    },
+    {
+      "op": "translate",
+      "id": "bearingAt",
+      "target": "bearing",
+      "offset": [
+        "-C / 2",
+        0,
+        "tb - bw"
+      ]
+    },
+    {
+      "op": "patternLinear",
+      "id": "bearings",
+      "target": "bearingAt",
+      "count": 2,
+      "step": [
+        "C",
+        0,
+        0
+      ],
+      "separate": true
+    },
+    {
+      "op": "translate",
+      "id": "topBearingAt",
+      "target": "bearing",
+      "offset": [
+        "-C / 2",
+        0,
+        "zTop - bw"
+      ]
+    },
+    {
+      "op": "patternLinear",
+      "id": "topBearings",
+      "target": "topBearingAt",
+      "count": 2,
+      "step": [
+        "C",
+        0,
+        0
+      ],
+      "separate": true
+    },
+    {
+      "op": "group",
+      "id": "frameSet",
+      "members": [
+        "base",
+        "bridge",
+        "posts",
+        "bearings",
+        "topBearings"
+      ],
+      "name": "Frame"
+    },
+    {
+      "op": "use",
+      "id": "driveShaft",
+      "component": "shaft",
+      "name": "Drive shaft",
+      "params": {
+        "x": "-C / 2",
+        "r": "shaftR",
+        "z0": "tb - bw + 0.5",
+        "len": "zTop + gap + hcT + 4 - (tb - bw + 0.5)",
+        "zA": "zArm",
+        "zB": "zArm + tc",
+        "zC": "zTop + gap"
+      },
+      "expect": {
+        "size": [
+          null,
+          null,
+          "zTop + gap + hcT + 4 - (tb - bw + 0.5)"
+        ],
+        "min": [
+          "-C / 2 - shaftR",
+          null,
+          "tb - bw + 0.5"
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "driverPart",
+      "component": "driver",
+      "params": {
+        "a": "a",
+        "armHW": "armHW",
+        "tc": "tc",
+        "pinR": "pinR",
+        "pinH": "gap + tw",
+        "shaftR": "shaftR"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "driver",
+      "target": "driverPart",
+      "anchor": "hub",
+      "to": "driveShaft.seat[1]",
+      "spin": "t",
+      "expect": {
+        "min": [
+          null,
+          null,
+          "zArm"
+        ],
+        "size": [
+          null,
+          null,
+          "tc + gap + tw"
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "lockPart",
+      "component": "lockDisc",
+      "params": {
+        "Rl": "Rl",
+        "C": "C",
+        "Rw": "Rw",
+        "relief": "reliefClr",
+        "h": "gap + tw",
+        "shaftR": "shaftR"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "lockDisc",
+      "target": "lockPart",
+      "anchor": "hub",
+      "to": "driveShaft.seat[2]",
+      "spin": "t",
+      "expect": {
+        "min": [
+          null,
+          null,
+          "zArm + tc"
+        ],
+        "size": [
+          null,
+          null,
+          "gap + tw"
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "handPart",
+      "component": "handCrank",
+      "params": {
+        "len": "handLen",
+        "hubR": "hubR",
+        "th": "hcT",
+        "knobR": "knobR",
+        "knobH": "knobH",
+        "shaftR": "shaftR"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "handCrank",
+      "target": "handPart",
+      "anchor": "hub",
+      "to": "driveShaft.seat[3]",
+      "spin": "t"
+    },
+    {
+      "op": "group",
+      "id": "driveSet",
+      "members": [
+        "driveShaft",
+        "driver",
+        "lockDisc",
+        "handCrank"
+      ],
+      "name": "Drive"
+    },
+    {
+      "op": "use",
+      "id": "outShaft",
+      "component": "shaft",
+      "name": "Output shaft",
+      "params": {
+        "x": "C / 2",
+        "r": "shaftR",
+        "z0": "tb - bw + 0.5",
+        "len": "zTop + gap + dialT + 2 - (tb - bw + 0.5)",
+        "zA": "zWheel",
+        "zB": "zWheel",
+        "zC": "zTop + gap"
+      }
+    },
+    {
+      "op": "use",
+      "id": "wheelPart",
+      "component": "wheel",
+      "params": {
+        "n": "n",
+        "C": "C",
+        "Rw": "Rw",
+        "slotHW": "slotHW",
+        "d0": "d0",
+        "rl": "rl",
+        "tw": "tw",
+        "shaftR": "shaftR",
+        "hub": "wheelHub",
+        "hubR": "wheelHubR",
+        "hubH": "tc"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "wheel",
+      "target": "wheelPart",
+      "anchor": "hub",
+      "to": "outShaft.seat[1]",
+      "spin": "rotW",
+      "expect": {
+        "min": [
+          null,
+          null,
+          "if(wheelHub, zArm + gap, zWheel)"
+        ],
+        "size": [
+          null,
+          null,
+          "if(wheelHub, tw + tc, tw)"
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "dialPart",
+      "component": "dial",
+      "params": {
+        "r": "dialR",
+        "th": "dialT",
+        "n": "n",
+        "shaftR": "shaftR"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "dial",
+      "target": "dialPart",
+      "anchor": "hub",
+      "to": "outShaft.seat[3]",
+      "spin": "rotW"
+    },
+    {
+      "op": "group",
+      "id": "outputSet",
+      "members": [
+        "outShaft",
+        "wheel",
+        "dial"
+      ],
+      "name": "Output"
+    }
+  ],
+  "outputs": [
+    "frameSet",
+    "driveSet",
+    "outputSet"
+  ],
+  "checks": [
+    {
+      "clearance": [
+        "wheel",
+        "lockDisc"
+      ],
+      "min": 0.2,
+      "label": "lobe clears locking disc"
+    },
+    {
+      "clearance": [
+        "wheel",
+        "driver"
+      ],
+      "min": 0.2,
+      "label": "pin runs free in the slot"
+    },
+    {
+      "clearance": [
+        "wheel",
+        "bridge"
+      ],
+      "min": "gap - 0.05",
+      "max": "gap + 0.05",
+      "label": "wheel under bridge"
+    },
+    {
+      "clearance": [
+        "wheel",
+        "posts"
+      ],
+      "min": 2,
+      "label": "wheel clears the standoffs"
+    },
+    {
+      "clearance": [
+        "driver",
+        "posts"
+      ],
+      "min": 2,
+      "label": "crank clears the standoffs"
+    },
+    {
+      "clearance": [
+        "driver",
+        "outShaft"
+      ],
+      "min": 1,
+      "label": "crank clears output shaft"
+    },
+    {
+      "clearance": [
+        "handCrank",
+        "dial"
+      ],
+      "min": 2,
+      "label": "hand crank clears the dial"
+    },
+    {
+      "clearance": [
+        "driver",
+        "base"
+      ],
+      "min": "gap - 0.05",
+      "max": "gap + 0.05",
+      "label": "crank above base"
+    },
+    {
+      "touching": [
+        "posts",
+        "base"
+      ],
+      "label": "standoffs on base"
+    },
+    {
+      "touching": [
+        "posts",
+        "bridge"
+      ],
+      "label": "bridge on standoffs"
+    },
+    {
+      "minWall": "lockDisc",
+      "min": 1.9,
+      "label": "locking disc hub"
+    }
+  ]
+}

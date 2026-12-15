@@ -1,0 +1,1021 @@
+{
+  "name": "Hinged case with sliding latch",
+  "params": {
+    "L": 64,
+    "W": 44,
+    "H": 22,
+    "lidH": 10,
+    "wall": 2,
+    "r": 5,
+    "fit": 0.3,
+    "pinD": 3,
+    "k": 2,
+    "dividers": 1,
+    "nVents": 5,
+    "ventPitch": 6,
+    "latchOpen": 0,
+    "withVents": 1,
+    "ax": 0.4,
+    "pc": 0.15,
+    "hy": 0.6,
+    "sg": 0.3,
+    "pt": 1.4,
+    "lipT": 1.2,
+    "lipD": 2.5,
+    "ll": 16,
+    "hw": 8,
+    "ph2": 3,
+    "nh2": 1.5,
+    "rt": 1.6,
+    "kr": "pinD / 2 + 2.5",
+    "yh": "W / 2 + kr + hy",
+    "hl": "L - 2 * r - 6",
+    "kw": "(hl - 2 * k * ax) / (2 * k + 1)",
+    "lidTop": "H + lidH",
+    "railLen": "L - 2 * r - 10",
+    "slide": "(railLen - ll) / 2",
+    "pd": "sg + pt + sg + lipT",
+    "dp": "sg + pt",
+    "dn": "pd + 1.2",
+    "dfo": "pd + 1.8",
+    "zc": "H - 8",
+    "zi": "zc + ph2 + sg",
+    "zo": "zi + rt",
+    "zl": "zc + nh2 + sg",
+    "winD": "wall + fit + lipT + 0.3",
+    "hookIn": "winD - 0.9",
+    "dpitch": "(L - 2 * wall) / (dividers + 1)",
+    "ventN": "min(nVents, floor((L - 2 * r - 12) / ventPitch) + 1)",
+    "headR": "pinD / 2 + 1",
+    "headL": 1.5
+  },
+  "paramMeta": {
+    "L": {
+      "min": 60,
+      "max": 90,
+      "label": "Length"
+    },
+    "W": {
+      "min": 40,
+      "max": 60,
+      "label": "Width"
+    },
+    "H": {
+      "min": 18,
+      "max": 32,
+      "label": "Base height"
+    },
+    "lidH": {
+      "min": 8,
+      "max": 16,
+      "label": "Lid height"
+    },
+    "wall": {
+      "min": 1.6,
+      "max": 3
+    },
+    "r": {
+      "min": 3,
+      "max": 7,
+      "label": "Corner radius"
+    },
+    "pinD": {
+      "min": 2,
+      "max": 4,
+      "label": "Hinge pin diameter"
+    },
+    "k": {
+      "min": 1,
+      "max": 3,
+      "integer": true,
+      "label": "Knuckle pairs"
+    },
+    "dividers": {
+      "min": 0,
+      "max": 3,
+      "integer": true
+    },
+    "nVents": {
+      "min": 2,
+      "max": 9,
+      "integer": true
+    },
+    "latchOpen": {
+      "min": 0,
+      "max": 1,
+      "label": "Latch position (0 locked, 1 open)"
+    },
+    "withVents": {
+      "min": 0,
+      "max": 1,
+      "integer": true
+    }
+  },
+  "requires": [
+    {
+      "condition": "slide > hw + 1",
+      "message": "latch travel too short to clear the hook window"
+    },
+    {
+      "condition": "r - wall >= 1.2",
+      "message": "corner radius too small for the wall"
+    }
+  ],
+  "components": {
+    "casing": {
+      "params": {
+        "L": 64,
+        "W": 44,
+        "h": 20,
+        "r": 5,
+        "wall": 2,
+        "openTop": 1
+      },
+      "steps": [
+        {
+          "op": "box",
+          "id": "outer",
+          "size": [
+            "L",
+            "W",
+            "h"
+          ],
+          "center": [
+            true,
+            true,
+            false
+          ]
+        },
+        {
+          "op": "fillet",
+          "id": "rounded",
+          "target": "outer",
+          "edges": "vertical",
+          "radius": "r"
+        },
+        {
+          "op": "shell",
+          "id": "shellA",
+          "target": "rounded",
+          "openFaces": "top",
+          "thickness": "-wall",
+          "when": "openTop"
+        },
+        {
+          "op": "shell",
+          "id": "shellB",
+          "target": "shellA",
+          "openFaces": "bottom",
+          "thickness": "-wall",
+          "when": "1 - openTop"
+        }
+      ]
+    },
+    "knuckle": {
+      "params": {
+        "x0": 0,
+        "w": 6,
+        "kr": 4,
+        "bore": 1.65,
+        "dir": -1,
+        "webY": 5.2
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "barrel",
+          "radius": "kr",
+          "height": "w",
+          "axis": "x",
+          "origin": [
+            "x0",
+            0,
+            0
+          ]
+        },
+        {
+          "op": "box",
+          "id": "web",
+          "size": [
+            "w",
+            "webY",
+            "kr"
+          ],
+          "origin": [
+            "x0",
+            "-webY",
+            "if(dir < 0, -kr, 0)"
+          ]
+        },
+        {
+          "op": "union",
+          "id": "solid",
+          "bodies": [
+            "barrel",
+            "web"
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "bore",
+          "radius": "bore",
+          "height": "w + 2",
+          "axis": "x",
+          "origin": [
+            "x0 - 1",
+            0,
+            0
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "knuckle",
+          "target": "solid",
+          "tool": "bore"
+        }
+      ],
+      "anchors": {
+        "end": {
+          "at": [
+            "x0",
+            0,
+            0
+          ],
+          "dir": [
+            -1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "pin": {
+      "params": {
+        "len": 40,
+        "r": 1.5,
+        "headR": 2.5,
+        "headL": 1.5
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "shaft",
+          "radius": "r",
+          "height": "len + 0.5",
+          "axis": "x",
+          "origin": [
+            -0.5,
+            0,
+            0
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "head",
+          "radius": "headR",
+          "height": "headL",
+          "axis": "x",
+          "origin": [
+            "-headL",
+            0,
+            0
+          ]
+        },
+        {
+          "op": "union",
+          "id": "pin",
+          "bodies": [
+            "shaft",
+            "head"
+          ]
+        }
+      ],
+      "anchors": {
+        "head": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "ventSlot": {
+      "params": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "len": 14,
+        "w": 2.5,
+        "d": 4
+      },
+      "steps": [
+        {
+          "op": "extrude",
+          "id": "cut",
+          "distance": "d",
+          "profile": {
+            "plane": {
+              "origin": [
+                "x",
+                "y",
+                "z"
+              ],
+              "x": [
+                0,
+                1,
+                0
+              ],
+              "y": [
+                -1,
+                0,
+                0
+              ]
+            },
+            "outer": {
+              "kind": "slot",
+              "length": "len",
+              "width": "w"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "use",
+      "id": "baseShell",
+      "component": "casing",
+      "params": {
+        "L": "L",
+        "W": "W",
+        "h": "H",
+        "r": "r",
+        "wall": "wall",
+        "openTop": 1
+      },
+      "expect": {
+        "size": [
+          "L",
+          "W",
+          "H"
+        ],
+        "min": [
+          null,
+          null,
+          0
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "lidShell0",
+      "component": "casing",
+      "name": "LidShell",
+      "params": {
+        "L": "L",
+        "W": "W",
+        "h": "lidH",
+        "r": "r",
+        "wall": "wall",
+        "openTop": 0
+      }
+    },
+    {
+      "op": "stack",
+      "id": "lidShell",
+      "target": "lidShell0",
+      "on": "baseShell",
+      "side": "top",
+      "offset": 0,
+      "expect": {
+        "size": [
+          "L",
+          "W",
+          "lidH"
+        ],
+        "min": [
+          null,
+          null,
+          "H"
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "kn0",
+      "component": "knuckle",
+      "params": {
+        "x0": "-hl / 2",
+        "w": "kw",
+        "kr": "kr",
+        "bore": "pinD / 2 + pc",
+        "dir": -1,
+        "webY": "kr + hy + 1"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "kn0W",
+      "target": "kn0",
+      "offset": [
+        0,
+        "yh",
+        "H"
+      ]
+    },
+    {
+      "op": "use",
+      "id": "bkRest",
+      "component": "knuckle",
+      "repeat": "k",
+      "separate": false,
+      "params": {
+        "x0": "-hl / 2 + ($i + 1) * 2 * (kw + ax)",
+        "w": "kw",
+        "kr": "kr",
+        "bore": "pinD / 2 + pc",
+        "dir": -1,
+        "webY": "kr + hy + 1"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "bkRestW",
+      "target": "bkRest",
+      "offset": [
+        0,
+        "yh",
+        "H"
+      ]
+    },
+    {
+      "op": "use",
+      "id": "lk",
+      "component": "knuckle",
+      "repeat": "k",
+      "separate": false,
+      "params": {
+        "x0": "-hl / 2 + (kw + ax) + $i * 2 * (kw + ax)",
+        "w": "kw",
+        "kr": "kr",
+        "bore": "pinD / 2 + pc",
+        "dir": 1,
+        "webY": "kr + hy + 1"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "lkW",
+      "target": "lk",
+      "offset": [
+        0,
+        "yh",
+        "H"
+      ]
+    },
+    {
+      "op": "box",
+      "id": "div1",
+      "size": [
+        1.5,
+        "W - 2 * wall + 1",
+        "H - 4 - wall + 0.5"
+      ],
+      "center": [
+        true,
+        true,
+        false
+      ],
+      "origin": [
+        "-(L - 2 * wall) / 2 + dpitch",
+        0,
+        "wall - 0.5"
+      ],
+      "when": "dividers > 0"
+    },
+    {
+      "op": "patternLinear",
+      "id": "divs",
+      "target": "div1",
+      "count": "max(dividers, 1)",
+      "step": [
+        "dpitch",
+        0,
+        0
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "railU",
+      "distance": "railLen",
+      "profile": {
+        "plane": {
+          "origin": [
+            "-railLen / 2",
+            0,
+            0
+          ],
+          "x": [
+            0,
+            1,
+            0
+          ],
+          "y": [
+            0,
+            0,
+            1
+          ]
+        },
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              "-W / 2 + 1",
+              "zi"
+            ],
+            [
+              "-W / 2 - (pd - lipT)",
+              "zi"
+            ],
+            [
+              "-W / 2 - (pd - lipT)",
+              "zl"
+            ],
+            [
+              "-W / 2 - pd",
+              "zl"
+            ],
+            [
+              "-W / 2 - pd",
+              "zo"
+            ],
+            [
+              "-W / 2 + 1",
+              "zo"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "railL",
+      "distance": "railLen",
+      "profile": {
+        "plane": {
+          "origin": [
+            "-railLen / 2",
+            0,
+            0
+          ],
+          "x": [
+            0,
+            1,
+            0
+          ],
+          "y": [
+            0,
+            0,
+            1
+          ]
+        },
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              "-W / 2 + 1",
+              "2 * zc - zi"
+            ],
+            [
+              "-W / 2 - (pd - lipT)",
+              "2 * zc - zi"
+            ],
+            [
+              "-W / 2 - (pd - lipT)",
+              "2 * zc - zl"
+            ],
+            [
+              "-W / 2 - pd",
+              "2 * zc - zl"
+            ],
+            [
+              "-W / 2 - pd",
+              "2 * zc - zo"
+            ],
+            [
+              "-W / 2 + 1",
+              "2 * zc - zo"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "op": "union",
+      "id": "baseU",
+      "bodies": [
+        "baseShell",
+        "kn0W",
+        "bkRestW",
+        "divs",
+        "railU",
+        "railL"
+      ],
+      "expect": {
+        "solids": 1,
+        "min": [
+          null,
+          null,
+          0
+        ]
+      }
+    },
+    {
+      "op": "hole",
+      "id": "baseHoled",
+      "target": "baseU",
+      "size": "M3",
+      "at": [
+        [
+          "L / 2 - 8",
+          0,
+          "wall"
+        ],
+        [
+          "-L / 2 + 8",
+          0,
+          "wall"
+        ]
+      ],
+      "direction": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "op": "style",
+      "id": "base",
+      "target": "baseHoled",
+      "name": "Base",
+      "color": "#334155"
+    },
+    {
+      "op": "extrude",
+      "id": "lip",
+      "distance": "lipD + lidH - wall + 0.5",
+      "profile": {
+        "plane": {
+          "origin": [
+            0,
+            0,
+            "H - lipD"
+          ],
+          "x": [
+            1,
+            0,
+            0
+          ],
+          "y": [
+            0,
+            1,
+            0
+          ]
+        },
+        "outer": {
+          "kind": "roundedRect",
+          "width": "L - 2 * wall - 2 * fit",
+          "height": "W - 2 * wall - 2 * fit",
+          "radius": "r - wall - fit + 0.2"
+        },
+        "holes": [
+          {
+            "kind": "roundedRect",
+            "width": "L - 2 * wall - 2 * fit - 2 * lipT",
+            "height": "W - 2 * wall - 2 * fit - 2 * lipT",
+            "radius": "max(r - wall - fit - lipT + 0.2, 0.5)"
+          }
+        ]
+      }
+    },
+    {
+      "op": "union",
+      "id": "lidU",
+      "bodies": [
+        "lidShell",
+        "lip",
+        "lkW"
+      ],
+      "expect": {
+        "solids": 1
+      }
+    },
+    {
+      "op": "use",
+      "id": "vents",
+      "component": "ventSlot",
+      "repeat": "ventN",
+      "separate": false,
+      "when": "withVents",
+      "params": {
+        "x": "ventPitch * ($i - ($n - 1) / 2)",
+        "y": "W / 6",
+        "z": "lidTop - wall - 1",
+        "len": "W / 3",
+        "d": "wall + 2"
+      }
+    },
+    {
+      "op": "box",
+      "id": "win",
+      "size": [
+        "hw + 1.2",
+        "winD + 1",
+        "lidH + lipD + 2"
+      ],
+      "origin": [
+        "slide - (hw + 1.2) / 2",
+        "-W / 2 - 1",
+        "H - lipD - 1"
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "lidV",
+      "target": "lidU",
+      "tool": "vents"
+    },
+    {
+      "op": "subtract",
+      "id": "lidW",
+      "target": "lidV",
+      "tool": "win",
+      "expect": {
+        "min": [
+          null,
+          null,
+          "H - kr"
+        ]
+      }
+    },
+    {
+      "op": "style",
+      "id": "lid",
+      "target": "lidW",
+      "name": "Lid",
+      "color": "#94a3b8"
+    },
+    {
+      "op": "extrude",
+      "id": "latchPlate",
+      "distance": "ll",
+      "profile": {
+        "plane": {
+          "origin": [
+            "-ll / 2",
+            0,
+            0
+          ],
+          "x": [
+            0,
+            1,
+            0
+          ],
+          "y": [
+            0,
+            0,
+            1
+          ]
+        },
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              "-W / 2 - sg",
+              "zc - ph2"
+            ],
+            [
+              "-W / 2 - dp",
+              "zc - ph2"
+            ],
+            [
+              "-W / 2 - dp",
+              "zc - nh2"
+            ],
+            [
+              "-W / 2 - dn",
+              "zc - nh2"
+            ],
+            [
+              "-W / 2 - dn",
+              "zc + nh2"
+            ],
+            [
+              "-W / 2 - dp",
+              "zc + nh2"
+            ],
+            [
+              "-W / 2 - dp",
+              "zc + ph2"
+            ],
+            [
+              "-W / 2 - sg",
+              "zc + ph2"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "op": "box",
+      "id": "finger",
+      "size": [
+        "hw",
+        "dfo - (pd + 0.3)",
+        "lidTop + 1.5 - zc + nh2"
+      ],
+      "origin": [
+        "-hw / 2",
+        "-W / 2 - dfo",
+        "zc - nh2"
+      ]
+    },
+    {
+      "op": "box",
+      "id": "hook",
+      "size": [
+        "hw",
+        "dfo + hookIn",
+        1.2
+      ],
+      "origin": [
+        "-hw / 2",
+        "-W / 2 - dfo",
+        "lidTop + 0.3"
+      ]
+    },
+    {
+      "op": "union",
+      "id": "latchU",
+      "bodies": [
+        "latchPlate",
+        "finger",
+        "hook"
+      ],
+      "expect": {
+        "solids": 1
+      }
+    },
+    {
+      "op": "translate",
+      "id": "latchMoved",
+      "target": "latchU",
+      "offset": [
+        "latchOpen * slide",
+        0,
+        0
+      ],
+      "expect": {
+        "size": [
+          "ll",
+          "dfo + hookIn",
+          "lidTop + 1.5 - (zc - ph2)"
+        ],
+        "min": [
+          "-ll / 2 + latchOpen * slide",
+          "-W / 2 - dfo",
+          "zc - ph2"
+        ]
+      }
+    },
+    {
+      "op": "style",
+      "id": "latch",
+      "target": "latchMoved",
+      "name": "Latch",
+      "color": "#f59e0b"
+    },
+    {
+      "op": "use",
+      "id": "pin0",
+      "component": "pin",
+      "params": {
+        "len": "hl + 0.3",
+        "r": "pinD / 2",
+        "headR": "headR",
+        "headL": "headL"
+      },
+      "expect": {
+        "size": [
+          "headL + hl + 0.3",
+          "pinD + 2",
+          "pinD + 2"
+        ]
+      }
+    },
+    {
+      "op": "attach",
+      "id": "pin",
+      "target": "pin0",
+      "anchor": "head",
+      "to": "kn0W.end",
+      "offset": 0.3,
+      "expect": {
+        "min": [
+          "-hl / 2 - 0.3 - headL",
+          "yh - headR",
+          "H - headR"
+        ]
+      }
+    },
+    {
+      "op": "group",
+      "id": "assembly",
+      "members": [
+        "base",
+        "lid",
+        "pin",
+        "latch"
+      ],
+      "name": "Hinged case"
+    }
+  ],
+  "outputs": [
+    "assembly"
+  ],
+  "checks": [
+    {
+      "touching": [
+        "lidShell",
+        "baseShell"
+      ],
+      "label": "lid rests on rim"
+    },
+    {
+      "clearance": [
+        "lip",
+        "baseU"
+      ],
+      "min": "fit - 0.05",
+      "max": "fit + 0.1",
+      "label": "lip fit"
+    },
+    {
+      "clearance": [
+        "pin",
+        "base"
+      ],
+      "min": 0.1,
+      "label": "pin in base knuckles"
+    },
+    {
+      "clearance": [
+        "pin",
+        "lid"
+      ],
+      "min": 0.1,
+      "label": "pin in lid knuckles"
+    },
+    {
+      "clearance": [
+        "latch",
+        "base"
+      ],
+      "min": 0.25,
+      "label": "latch slides in rails"
+    },
+    {
+      "clearance": [
+        "latch",
+        "lid"
+      ],
+      "min": 0.25,
+      "label": "hook above lid"
+    },
+    {
+      "clearance": [
+        "lkW",
+        "bkRestW"
+      ],
+      "min": "ax - 0.05",
+      "label": "knuckle axial gap"
+    },
+    {
+      "minWall": "base",
+      "min": 1.1,
+      "label": "base walls"
+    },
+    {
+      "minWall": "latch",
+      "min": 1.1,
+      "label": "latch walls"
+    }
+  ]
+}

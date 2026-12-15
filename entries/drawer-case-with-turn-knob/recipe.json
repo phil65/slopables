@@ -1,0 +1,468 @@
+{
+  "name": "Drawer case with turn knob",
+  "params": {
+    "Lc": 70,
+    "Wc": 44,
+    "Hc": 30,
+    "wall": 2.5,
+    "base": 2.5,
+    "rim": 4,
+    "clr": 0.4,
+    "kclr": 0.3,
+    "kgap": 0.6,
+    "pt": 4,
+    "sd": 6,
+    "turnDeg": 30,
+    "withVents": 1,
+    "dh": "Hc - rim - base - clr",
+    "dw": "Wc - 2 * wall - 2 * clr",
+    "pw": "Wc - 2",
+    "kd": "0.8 * dh",
+    "ventN": "floor((Lc - 16) / 8)"
+  },
+  "paramMeta": {
+    "Lc": {
+      "min": 50,
+      "max": 90,
+      "label": "Case length (X)"
+    },
+    "Wc": {
+      "min": 34,
+      "max": 60,
+      "label": "Case width (Y)"
+    },
+    "Hc": {
+      "min": 22,
+      "max": 40,
+      "label": "Case height"
+    },
+    "wall": {
+      "min": 1.5,
+      "max": 4,
+      "label": "Wall"
+    },
+    "base": {
+      "min": 1.5,
+      "max": 4,
+      "label": "Floor"
+    },
+    "clr": {
+      "min": 0.25,
+      "max": 0.6,
+      "label": "Drawer clearance"
+    },
+    "kclr": {
+      "min": 0.2,
+      "max": 0.5,
+      "label": "Knob shaft clearance"
+    },
+    "withVents": {
+      "min": 0,
+      "max": 1,
+      "integer": true,
+      "label": "Floor vents"
+    },
+    "turnDeg": {
+      "min": 0,
+      "max": 90,
+      "label": "Knob pointer angle"
+    }
+  },
+  "components": {
+    "front": {
+      "params": {
+        "pt": 4,
+        "pw": 28,
+        "ph": 13,
+        "sd": 6,
+        "kclr": 0.3
+      },
+      "steps": [
+        {
+          "op": "box",
+          "id": "plate",
+          "size": [
+            "pt",
+            "pw",
+            "ph"
+          ],
+          "center": [
+            false,
+            true,
+            false
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "bore",
+          "radius": "sd / 2 + kclr",
+          "height": "pt + 2",
+          "origin": [
+            -1,
+            0,
+            "ph / 2"
+          ],
+          "axis": "x"
+        },
+        {
+          "op": "subtract",
+          "id": "bored",
+          "target": "plate",
+          "tool": "bore"
+        }
+      ],
+      "anchors": {
+        "hub": {
+          "at": [
+            "pt",
+            0,
+            "ph / 2"
+          ],
+          "dir": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "knob": {
+      "params": {
+        "kd": 11,
+        "kl": 12,
+        "sd": 6,
+        "sl": 7,
+        "turnDeg": 0
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "flange",
+          "radius": "kd / 2",
+          "height": "kl",
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "axis": "x"
+        },
+        {
+          "op": "cylinder",
+          "id": "shaft",
+          "radius": "sd / 2",
+          "height": "sl",
+          "origin": [
+            "-sl",
+            0,
+            0
+          ],
+          "axis": "x"
+        },
+        {
+          "op": "box",
+          "id": "pointer",
+          "size": [
+            "kl",
+            2.5,
+            3
+          ],
+          "origin": [
+            "kl / 2",
+            0,
+            "kd / 2 - 1.5"
+          ],
+          "center": true
+        },
+        {
+          "op": "union",
+          "id": "knobRaw",
+          "bodies": [
+            "flange",
+            "shaft",
+            "pointer"
+          ]
+        },
+        {
+          "op": "rotate",
+          "id": "turned",
+          "target": "knobRaw",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "angleDeg": "turnDeg"
+        },
+        {
+          "op": "style",
+          "id": "knobStyled",
+          "target": "turned",
+          "name": "Knob",
+          "color": "#e0a030"
+        }
+      ],
+      "anchors": {
+        "back": {
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "dir": [
+            -1,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "box",
+      "id": "caseBox",
+      "size": [
+        "Lc",
+        "Wc",
+        "Hc"
+      ],
+      "center": [
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "op": "box",
+      "id": "cavity",
+      "size": [
+        "Lc - 2 * wall",
+        "Wc - 2 * wall",
+        "Hc"
+      ],
+      "origin": [
+        0,
+        0,
+        "base"
+      ],
+      "center": [
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "caseHollow",
+      "target": "caseBox",
+      "tool": "cavity"
+    },
+    {
+      "op": "box",
+      "id": "slotCut",
+      "size": [
+        "wall + 1",
+        "Wc - 2 * wall",
+        "Hc - rim + clr - base"
+      ],
+      "origin": [
+        "Lc / 2 - wall / 2",
+        0,
+        "base"
+      ],
+      "center": [
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "caseSlotted",
+      "target": "caseHollow",
+      "tool": "slotCut"
+    },
+    {
+      "op": "hole",
+      "id": "vented",
+      "target": "caseSlotted",
+      "face": "bottom",
+      "at": [
+        "-Lc / 2 + 8 + $i * 8",
+        0
+      ],
+      "diameter": 4,
+      "depth": "base + 0.5",
+      "repeat": "ventN",
+      "when": "withVents"
+    },
+    {
+      "op": "style",
+      "id": "caseOut",
+      "target": "vented",
+      "name": "Case",
+      "color": "#4a7c59",
+      "expect": {
+        "size": [
+          "Lc",
+          "Wc",
+          "Hc"
+        ],
+        "min": [
+          "-Lc / 2",
+          "-Wc / 2",
+          0
+        ],
+        "solids": 1
+      }
+    },
+    {
+      "op": "box",
+      "id": "drawerBox",
+      "size": [
+        "Lc - wall - clr",
+        "dw",
+        "dh"
+      ],
+      "origin": [
+        "-Lc / 2 + wall + clr",
+        "-dw / 2",
+        "base + clr"
+      ],
+      "expect": {
+        "size": [
+          "Lc - wall - clr",
+          "dw",
+          "dh"
+        ],
+        "min": [
+          "-Lc / 2 + wall + clr",
+          "-dw / 2",
+          "base + clr"
+        ]
+      }
+    },
+    {
+      "op": "style",
+      "id": "drawerTray",
+      "target": "drawerBox",
+      "name": "Drawer tray",
+      "color": "#9ab8d6"
+    },
+    {
+      "op": "use",
+      "id": "frontPlate",
+      "component": "front",
+      "params": {
+        "pt": "pt",
+        "pw": "pw",
+        "ph": "dh",
+        "sd": "sd",
+        "kclr": "kclr"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "frontPos",
+      "target": "frontPlate",
+      "offset": [
+        "Lc / 2",
+        0,
+        "base + clr"
+      ],
+      "expect": {
+        "min": [
+          "Lc / 2",
+          "-pw / 2",
+          "base + clr"
+        ],
+        "size": [
+          "pt",
+          "pw",
+          "dh"
+        ]
+      }
+    },
+    {
+      "op": "use",
+      "id": "knob",
+      "component": "knob",
+      "params": {
+        "kd": "kd",
+        "kl": 12,
+        "sd": "sd",
+        "sl": "pt + kgap - 1",
+        "turnDeg": "turnDeg"
+      }
+    },
+    {
+      "op": "attach",
+      "id": "knobAt",
+      "target": "knob",
+      "anchor": "back",
+      "to": "frontPos.hub",
+      "offset": "kgap",
+      "expect": {
+        "min": [
+          "Lc / 2 + 1",
+          null,
+          null
+        ]
+      }
+    },
+    {
+      "op": "group",
+      "id": "drawer",
+      "members": [
+        "drawerTray",
+        "frontPos",
+        "knobAt"
+      ],
+      "name": "Drawer"
+    }
+  ],
+  "outputs": [
+    "caseOut",
+    "drawer"
+  ],
+  "checks": [
+    {
+      "touching": [
+        "frontPos",
+        "caseOut"
+      ],
+      "label": "front plate sits on the case wall"
+    },
+    {
+      "clearance": [
+        "drawerTray",
+        "caseOut"
+      ],
+      "min": "clr - 0.05",
+      "max": "clr + 0.05",
+      "label": "drawer runs with clr all round"
+    },
+    {
+      "clearance": [
+        "knobAt",
+        "frontPos"
+      ],
+      "min": "kclr - 0.05",
+      "max": "kclr + 0.05",
+      "label": "knob shaft clearance in its hole"
+    },
+    {
+      "apart": [
+        "drawerTray",
+        "frontPos"
+      ],
+      "label": "drawer and front share no volume"
+    },
+    {
+      "minWall": "caseOut",
+      "min": "min(wall, base, rim - clr) - 0.05",
+      "label": "side and front walls, floor, rim above the slot"
+    }
+  ]
+}

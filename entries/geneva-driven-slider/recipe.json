@@ -1,0 +1,832 @@
+{
+  "name": "Geneva-driven slider",
+  "params": {
+    "motion": 0,
+    "a": 15,
+    "crankR": 8,
+    "sliderW": 12,
+    "sliderL": 14,
+    "pinR": 2,
+    "fit": 0.4,
+    "wheelT": 6,
+    "hubR": 4,
+    "shaftR": 2.5,
+    "notch": 65,
+    "stop": 1,
+    "baseT": 6,
+    "cd": "a*sqrt(2)",
+    "rw": "a + 0.3",
+    "lockR": "0.6*a",
+    "rodL": "max(2*crankR + sliderL/2 + 10, rw + crankR + sliderL/2 + 6)",
+    "thM": "if(motion <= 180, motion, motion - 360)",
+    "fM": "atan2d(a*sind(thM), cd - a*cosd(thM))",
+    "wr": "if(motion <= 180, if(motion <= 45, -(fM + 45), -90), if(motion >= 315, -90 - (fM + 45), -90))",
+    "rho": "-asind(crankR*sind(wr)/rodL)",
+    "xs": "cd + crankR*cosd(wr) + sqrt(rodL*rodL - pow(crankR*sind(wr), 2))",
+    "zD1": "baseT + 2",
+    "zD2": "zD1 + wheelT",
+    "zA1": "zD2 + 0.5",
+    "zA2": "zA1 + 3",
+    "zC1": "zA2 + 0.5",
+    "zC2": "zC1 + 3",
+    "zR1": "zC2 + 0.5",
+    "zR2": "zR1 + 3",
+    "railLen": "2*crankR + sliderL + 4",
+    "railX0": "cd + rodL - crankR - sliderL/2 - 2",
+    "railY": "sliderW/2 + fit + 2",
+    "baseX0": "-(lockR + 6)",
+    "baseX1": "railX0 + railLen + 4 + 6",
+    "baseW": "2*max(rw, sliderW/2 + fit + 8) + 12"
+  },
+  "paramMeta": {
+    "motion": {
+      "min": 0,
+      "max": 360,
+      "label": "Crank angle (deg)"
+    },
+    "a": {
+      "min": 14,
+      "max": 20,
+      "label": "Driver crank radius"
+    },
+    "crankR": {
+      "min": 5,
+      "max": 9,
+      "label": "Output crank radius"
+    },
+    "sliderW": {
+      "min": 8,
+      "max": 16
+    },
+    "sliderL": {
+      "min": 10,
+      "max": 18
+    },
+    "pinR": {
+      "min": 1.5,
+      "max": 2
+    },
+    "fit": {
+      "min": 0.3,
+      "max": 0.6
+    },
+    "wheelT": {
+      "min": 5,
+      "max": 8
+    },
+    "hubR": {
+      "min": 3.5,
+      "max": 5
+    },
+    "shaftR": {
+      "min": 2,
+      "max": 3
+    },
+    "notch": {
+      "min": 55,
+      "max": 80
+    },
+    "stop": {
+      "min": 0,
+      "max": 1,
+      "integer": true
+    },
+    "baseT": {
+      "min": 5,
+      "max": 8
+    }
+  },
+  "components": {
+    "geneva": {
+      "params": {
+        "a": 15,
+        "pinR": 2,
+        "fit": 0.4,
+        "t": 6,
+        "lockR": 9,
+        "rw": 15.3
+      },
+      "steps": [
+        {
+          "op": "cylinder",
+          "id": "disc",
+          "radius": "rw",
+          "height": "t"
+        },
+        {
+          "op": "cylinder",
+          "id": "lobe",
+          "radius": "lockR + fit",
+          "height": "t + 2",
+          "origin": [
+            "a*sqrt(2)",
+            0,
+            -1
+          ]
+        },
+        {
+          "op": "patternCircular",
+          "id": "lobes",
+          "target": "lobe",
+          "count": 4
+        },
+        {
+          "op": "box",
+          "id": "slotBox",
+          "size": [
+            "rw + 2 - (a*sqrt(2) - a)",
+            "2*pinR + fit",
+            "t + 2"
+          ],
+          "origin": [
+            "a*sqrt(2) - a",
+            "-(pinR + fit/2)",
+            -1
+          ]
+        },
+        {
+          "op": "cylinder",
+          "id": "slotEnd",
+          "radius": "pinR + fit/2",
+          "height": "t + 2",
+          "origin": [
+            "a*sqrt(2) - a",
+            0,
+            -1
+          ]
+        },
+        {
+          "op": "union",
+          "id": "slotU",
+          "bodies": [
+            "slotBox",
+            "slotEnd"
+          ]
+        },
+        {
+          "op": "rotate",
+          "id": "slotRot",
+          "target": "slotU",
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "angleDeg": 225
+        },
+        {
+          "op": "patternCircular",
+          "id": "slots",
+          "target": "slotRot",
+          "count": 4
+        },
+        {
+          "op": "union",
+          "id": "cutter",
+          "bodies": [
+            "lobes",
+            "slots"
+          ]
+        },
+        {
+          "op": "subtract",
+          "id": "wheel",
+          "target": "disc",
+          "tool": "cutter",
+          "expect": {
+            "solids": 1,
+            "size": [
+              null,
+              null,
+              "t"
+            ]
+          }
+        }
+      ]
+    },
+    "link": {
+      "params": {
+        "L": 40,
+        "w": 8,
+        "hole": 2.4,
+        "t": 3
+      },
+      "steps": [
+        {
+          "op": "extrude",
+          "id": "bar",
+          "profile": {
+            "outer": {
+              "kind": "slot",
+              "length": "L + w",
+              "width": "w",
+              "center": [
+                "L/2",
+                0
+              ]
+            },
+            "holes": [
+              {
+                "kind": "circle",
+                "radius": "hole",
+                "center": [
+                  0,
+                  0
+                ]
+              },
+              {
+                "kind": "circle",
+                "radius": "hole",
+                "center": [
+                  "L",
+                  0
+                ]
+              }
+            ]
+          },
+          "distance": "t"
+        }
+      ]
+    },
+    "rail": {
+      "params": {
+        "len": 40,
+        "w": 4,
+        "h": 15
+      },
+      "steps": [
+        {
+          "op": "box",
+          "id": "r",
+          "size": [
+            "len",
+            "w",
+            "h"
+          ],
+          "center": [
+            false,
+            true,
+            false
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "box",
+      "id": "baseRaw",
+      "size": [
+        "baseX1 - baseX0",
+        "baseW",
+        "baseT"
+      ],
+      "origin": [
+        "baseX0",
+        "-baseW/2",
+        0
+      ]
+    },
+    {
+      "op": "fillet",
+      "id": "baseRound",
+      "target": "baseRaw",
+      "edges": "vertical",
+      "radius": 3
+    },
+    {
+      "op": "hole",
+      "id": "baseBoreA",
+      "target": "baseRound",
+      "face": "top",
+      "at": [
+        0,
+        0
+      ],
+      "diameter": "2*(hubR + fit)",
+      "depth": 4.5
+    },
+    {
+      "op": "hole",
+      "id": "baseBoreB",
+      "target": "baseBoreA",
+      "face": "top",
+      "at": [
+        "cd",
+        0
+      ],
+      "diameter": "2*(shaftR + fit)",
+      "depth": 4.5
+    },
+    {
+      "op": "hole",
+      "id": "baseFrame",
+      "target": "baseBoreB",
+      "face": "top",
+      "size": "M3",
+      "counterbore": true,
+      "repeat": 4,
+      "at": [
+        "if(mod($i, 2) == 0, baseX0 + 5, baseX1 - 5)",
+        "if($i < 2, 1, -1) * (baseW/2 - 4)"
+      ],
+      "expect": {
+        "size": [
+          "baseX1 - baseX0",
+          "baseW",
+          "baseT"
+        ],
+        "min": [
+          "baseX0",
+          "-baseW/2",
+          0
+        ],
+        "solids": 1
+      }
+    },
+    {
+      "op": "cylinder",
+      "id": "dDisc",
+      "radius": "lockR",
+      "height": "wheelT",
+      "origin": [
+        0,
+        0,
+        "zD1"
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "dNotch0",
+      "profile": {
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              "1.5*lockR/cosd(notch)*cosd(notch)",
+              "1.5*lockR/cosd(notch)*sind(notch)"
+            ],
+            [
+              "1.5*lockR/cosd(notch)*cosd(notch)",
+              "-1.5*lockR/cosd(notch)*sind(notch)"
+            ]
+          ]
+        }
+      },
+      "distance": "wheelT + 2"
+    },
+    {
+      "op": "translate",
+      "id": "dNotch",
+      "target": "dNotch0",
+      "offset": [
+        0,
+        0,
+        "zD1 - 1"
+      ]
+    },
+    {
+      "op": "subtract",
+      "id": "dLock",
+      "target": "dDisc",
+      "tool": "dNotch"
+    },
+    {
+      "op": "cylinder",
+      "id": "dShaft",
+      "radius": "hubR",
+      "height": "zA2 - baseT + 4",
+      "origin": [
+        0,
+        0,
+        "baseT - 4"
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "dArm0",
+      "profile": {
+        "outer": {
+          "kind": "slot",
+          "length": "a + 2*pinR + 2",
+          "width": "2*pinR + 2",
+          "center": [
+            "a/2",
+            0
+          ]
+        }
+      },
+      "distance": 3
+    },
+    {
+      "op": "translate",
+      "id": "dArm",
+      "target": "dArm0",
+      "offset": [
+        0,
+        0,
+        "zA1"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "dPin",
+      "radius": "pinR",
+      "height": "zA1 + 1.5 - zD1 - 0.5",
+      "origin": [
+        "a",
+        0,
+        "zD1 + 0.5"
+      ]
+    },
+    {
+      "op": "union",
+      "id": "driver",
+      "bodies": [
+        "dLock",
+        "dShaft",
+        "dArm",
+        "dPin"
+      ],
+      "expect": {
+        "solids": 1,
+        "min": [
+          "-lockR",
+          "-lockR",
+          "baseT - 4"
+        ]
+      }
+    },
+    {
+      "op": "rotate",
+      "id": "driverRot",
+      "target": "driver",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "angleDeg": "motion"
+    },
+    {
+      "op": "use",
+      "id": "gen",
+      "component": "geneva",
+      "params": {
+        "a": "a",
+        "pinR": "pinR",
+        "fit": "fit",
+        "t": "wheelT",
+        "lockR": "lockR",
+        "rw": "rw"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "genUp",
+      "target": "gen",
+      "offset": [
+        0,
+        0,
+        "zD1"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "wShaft",
+      "radius": "shaftR",
+      "height": "zC1 + 1.5 - baseT + 4",
+      "origin": [
+        0,
+        0,
+        "baseT - 4"
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "cArm0",
+      "profile": {
+        "outer": {
+          "kind": "slot",
+          "length": "crankR + 7",
+          "width": 7,
+          "center": [
+            "crankR/2",
+            0
+          ]
+        }
+      },
+      "distance": 3
+    },
+    {
+      "op": "translate",
+      "id": "cArm",
+      "target": "cArm0",
+      "offset": [
+        0,
+        0,
+        "zC1"
+      ]
+    },
+    {
+      "op": "cylinder",
+      "id": "cPin",
+      "radius": "pinR",
+      "height": "zR2 + 0.5 - zC1 - 1.5",
+      "origin": [
+        "crankR",
+        0,
+        "zC1 + 1.5"
+      ]
+    },
+    {
+      "op": "union",
+      "id": "wheelUnit",
+      "bodies": [
+        "genUp",
+        "wShaft",
+        "cArm",
+        "cPin"
+      ],
+      "expect": {
+        "solids": 1
+      }
+    },
+    {
+      "op": "rotate",
+      "id": "wheelTurn",
+      "target": "wheelUnit",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "angleDeg": "wr"
+    },
+    {
+      "op": "translate",
+      "id": "crankUnit",
+      "target": "wheelTurn",
+      "offset": [
+        "cd",
+        0,
+        0
+      ]
+    },
+    {
+      "op": "use",
+      "id": "rod",
+      "component": "link",
+      "params": {
+        "L": "rodL",
+        "w": 8,
+        "hole": "pinR + fit",
+        "t": 3
+      }
+    },
+    {
+      "op": "translate",
+      "id": "rodUp",
+      "target": "rod",
+      "offset": [
+        0,
+        0,
+        "zR1"
+      ]
+    },
+    {
+      "op": "rotate",
+      "id": "rodTurn",
+      "target": "rodUp",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "angleDeg": "rho"
+    },
+    {
+      "op": "translate",
+      "id": "rodPos",
+      "target": "rodTurn",
+      "offset": [
+        "cd + crankR*cosd(wr)",
+        "crankR*sind(wr)",
+        0
+      ]
+    },
+    {
+      "op": "box",
+      "id": "sBody0",
+      "size": [
+        "sliderL",
+        "sliderW",
+        "zC2 - baseT - 0.3"
+      ],
+      "origin": [
+        "-sliderL/2",
+        "-sliderW/2",
+        "baseT + 0.3"
+      ]
+    },
+    {
+      "op": "chamfer",
+      "id": "sBody",
+      "target": "sBody0",
+      "edges": "vertical",
+      "distance": 1
+    },
+    {
+      "op": "cylinder",
+      "id": "sPin",
+      "radius": "pinR",
+      "height": "zR2 + 0.5 - zC2 + 1",
+      "origin": [
+        0,
+        0,
+        "zC2 - 1"
+      ]
+    },
+    {
+      "op": "union",
+      "id": "slider0",
+      "bodies": [
+        "sBody",
+        "sPin"
+      ],
+      "expect": {
+        "solids": 1
+      }
+    },
+    {
+      "op": "translate",
+      "id": "sliderPos",
+      "target": "slider0",
+      "offset": [
+        "xs",
+        0,
+        0
+      ]
+    },
+    {
+      "op": "use",
+      "id": "rail",
+      "component": "rail",
+      "params": {
+        "len": "railLen",
+        "w": 4,
+        "h": "zC2 - baseT"
+      }
+    },
+    {
+      "op": "translate",
+      "id": "railA",
+      "target": "rail",
+      "offset": [
+        "railX0",
+        "railY",
+        "baseT"
+      ]
+    },
+    {
+      "op": "translate",
+      "id": "railB",
+      "target": "rail",
+      "offset": [
+        "railX0",
+        "-railY",
+        "baseT"
+      ]
+    },
+    {
+      "op": "box",
+      "id": "stopRaw",
+      "size": [
+        4,
+        "2*(sliderW/2 + fit + 4)",
+        "zC2 - baseT"
+      ],
+      "center": [
+        false,
+        true,
+        false
+      ],
+      "when": "stop"
+    },
+    {
+      "op": "align",
+      "id": "stopBlock",
+      "target": "stopRaw",
+      "to": "railA",
+      "x": "after",
+      "z": "min"
+    },
+    {
+      "op": "group",
+      "id": "frameG",
+      "members": [
+        "baseFrame",
+        "railA",
+        "railB",
+        "stopBlock"
+      ],
+      "name": "Frame"
+    },
+    {
+      "op": "group",
+      "id": "movingG",
+      "members": [
+        "driverRot",
+        "crankUnit",
+        "rodPos",
+        "sliderPos"
+      ],
+      "name": "Mechanism"
+    }
+  ],
+  "outputs": [
+    "frameG",
+    "movingG"
+  ],
+  "checks": [
+    {
+      "clearance": [
+        "driverRot",
+        "crankUnit"
+      ],
+      "min": "fit/2 - 0.1",
+      "label": "pin and lock vs Geneva wheel"
+    },
+    {
+      "clearance": [
+        "crankUnit",
+        "rodPos"
+      ],
+      "min": 0.3,
+      "label": "rod on crank pin"
+    },
+    {
+      "clearance": [
+        "rodPos",
+        "sliderPos"
+      ],
+      "min": 0.3,
+      "label": "rod on slider pin"
+    },
+    {
+      "clearance": [
+        "sliderPos",
+        "railA"
+      ],
+      "min": "fit - 0.1",
+      "label": "slider in rail A"
+    },
+    {
+      "clearance": [
+        "sliderPos",
+        "railB"
+      ],
+      "min": "fit - 0.1",
+      "label": "slider in rail B"
+    },
+    {
+      "clearance": [
+        "driverRot",
+        "baseFrame"
+      ],
+      "min": "fit - 0.1",
+      "label": "driver shaft in bore"
+    },
+    {
+      "clearance": [
+        "crankUnit",
+        "baseFrame"
+      ],
+      "min": "fit - 0.1",
+      "label": "wheel shaft in bore"
+    },
+    {
+      "touching": [
+        "railA",
+        "baseFrame"
+      ],
+      "label": "rail on base"
+    },
+    {
+      "touching": [
+        "stopBlock",
+        "railA"
+      ],
+      "label": "stop against rail"
+    },
+    {
+      "minWall": "gen",
+      "min": 1,
+      "label": "wheel walls"
+    }
+  ]
+}

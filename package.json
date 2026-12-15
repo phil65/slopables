@@ -1,0 +1,22 @@
+{
+  "name": "cad-library",
+  "private": true,
+  "description": "A curated library of parametric CAD objects with a static gallery",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/phil65/cad-library.git"
+  },
+  "homepage": "https://phil65.github.io/cad-library/",
+  "scripts": {
+    "import": "bun run src/import.ts",
+    "build": "bun run src/build.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.5",
+    "typescript": "^5.9.3"
+  }
+}

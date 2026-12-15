@@ -1,0 +1,188 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { build, entryHash } from "../src/build.ts";
+import { type EntryMeta, loadEntries, parseFrontmatter, serializeEntry, slugify, toMeta } from "../src/entry.ts";
+import { formcad, type Generator } from "../src/generators.ts";
+import { SITE_FILES } from "../src/media.ts";
+import { esc, indexHtml, indexJson, summary } from "../src/site.ts";
+import { readZip, recompressZip, writeZip } from "../src/zip.ts";
+
+const tmp = mkdtempSync(join(tmpdir(), "cad-library-site-"));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+const meta: EntryMeta = {
+  name: 'Box "with" <lid>',
+  kind: "box",
+  tags: ["box", "hinge"],
+  generator: "formcad@0.34.1",
+  license: "",
+  added: "2026-12-15",
+  source: { experiment: "freestyle", task: "invent", variant: "sonnet", repeat: 3 },
+  judge: { score: 82, rank: 1, of: 6 },
+  checks: { passed: 16, total: 16 },
+};
+
+const recipe = JSON.stringify({
+  name: "Box",
+  params: { w: 60, clr: 0.3, d: "w / 2" },
+  paramMeta: { w: { min: 40, max: 90, label: "Width" }, clr: { min: 0.2, max: 0.5, step: 0.05 } },
+});
+
+describe("entry files", () => {
+  test("frontmatter round trip", () => {
+    const text = serializeEntry(meta, "A box.\n\nWith a lid.");
+    const { data, body } = parseFrontmatter(text);
+    expect(toMeta(data, "x")).toEqual(meta);
+    expect(body).toBe("A box.\n\nWith a lid.");
+  });
+
+  test("frontmatter needs name and a pinned generator", () => {
+    expect(() => toMeta({ generator: "formcad@1" }, "x")).toThrow("`name`");
+    expect(() => toMeta({ name: "n", generator: "formcad" }, "x")).toThrow("<tool>@<version>");
+  });
+
+  test("slugify", () => {
+    expect(slugify("OHV engine: gear-driven cam, pushrod & valve")).toBe("ohv-engine-gear-driven-cam-pushrod-valve");
+    expect(slugify("Zahnräder")).toBe("zahnrader");
+  });
+
+  test("formcad params come from paramMeta", () => {
+    expect(formcad.params(recipe)).toEqual([
+      { name: "w", default: 60, min: 40, max: 90, label: "Width" },
+      { name: "clr", default: 0.3, min: 0.2, max: 0.5, step: 0.05 },
+    ]);
+  });
+});
+
+describe("pages", () => {
+  test("an empty library is a valid site", () => {
+    const html = indexHtml([]);
+    expect(html).toContain("The library is empty so far.");
+    expect(JSON.parse(indexJson([], "t"))).toEqual({ format: 1, generated: "t", count: 0, entries: [] });
+  });
+
+  test("text is escaped and summarised", () => {
+    expect(esc(`<a href="x">'`)).toBe("&lt;a href=&quot;x&quot;&gt;&#39;");
+    expect(summary("**A box** with `code`.\n\nMore.")).toBe("A box with code.");
+  });
+});
+
+/** A generator that writes placeholder files instead of running formcad. */
+function fakeGenerator(calls: string[]): Generator {
+  return {
+    tool: "formcad",
+    sourceFile: "recipe.json",
+    homepage: "",
+    async run(sourcePath, outDir, version) {
+      calls.push(`${version}:${sourcePath.split("/").at(-2)}`);
+      for (const f of ["model.glb", "model.step", "model.3mf", "still.png"]) writeFileSync(join(outDir, f), f);
+    },
+    params: formcad.params,
+  };
+}
+
+async function fakeConvert(dir: string) {
+  for (const f of [SITE_FILES.thumbnail, SITE_FILES.still]) writeFileSync(join(dir, f), "webp");
+  rmSync(join(dir, "still.png"));
+}
+
+describe("build", () => {
+  const entries = join(tmp, "entries");
+  const out = join(tmp, "site");
+  const cache = join(tmp, "cache");
+  const addEntry = (slug: string, source = recipe) => {
+    mkdirSync(join(entries, slug), { recursive: true });
+    writeFileSync(join(entries, slug, "entry.md"), serializeEntry({ ...meta, name: slug }, `The ${slug}.`));
+    writeFileSync(join(entries, slug, "recipe.json"), source);
+  };
+
+  test("zero entries: an empty gallery", async () => {
+    await build({ entriesDir: join(tmp, "missing"), outDir: out, cacheDir: cache, log: () => {} });
+    expect(readFileSync(join(out, "index.html"), "utf8")).toContain("empty so far");
+    expect(JSON.parse(readFileSync(join(out, "index.json"), "utf8")).count).toBe(0);
+    expect(existsSync(join(out, "style.css"))).toBe(true);
+  });
+
+  test("builds, then skips unchanged entries, rebuilds changed ones and drops removed ones", async () => {
+    addEntry("alpha");
+    addEntry("beta");
+    const calls: string[] = [];
+    const opts = { entriesDir: entries, outDir: out, cacheDir: cache, generators: { formcad: fakeGenerator(calls) }, convert: fakeConvert, log: () => {} };
+
+    const first = await build(opts);
+    expect(first.map((r) => r.cached)).toEqual([false, false]);
+    expect(calls.sort()).toEqual(["0.34.1:alpha", "0.34.1:beta"]);
+
+    const second = await build(opts);
+    expect(second.map((r) => r.cached)).toEqual([true, true]);
+    expect(calls).toHaveLength(2);
+
+    // Frontmatter edits don't rebuild; a source change does.
+    writeFileSync(join(entries, "alpha", "entry.md"), serializeEntry({ ...meta, name: "Alpha renamed" }, "New text."));
+    writeFileSync(join(entries, "beta", "recipe.json"), recipe.replace("60", "61"));
+    const third = await build(opts);
+    expect(third.map((r) => r.cached)).toEqual([true, false]);
+    expect(calls).toHaveLength(3);
+
+    const index = JSON.parse(readFileSync(join(out, "index.json"), "utf8"));
+    expect(index.entries.map((e: { name: string }) => e.name)).toEqual(["Alpha renamed", "beta"]);
+    expect(index.entries[0].files).toMatchObject({
+      thumbnail: { path: "entries/alpha/thumb.webp" },
+      glb: { path: "entries/alpha/model.glb" },
+      source: { path: "entries/alpha/recipe.json" },
+    });
+    expect(index.entries[0].params.map((p: { name: string }) => p.name)).toEqual(["w", "clr"]);
+    const page = readFileSync(join(out, "entries", "alpha", "index.html"), "utf8");
+    expect(page).toContain("<model-viewer");
+    expect(page).toContain("rank 1 of 6");
+    expect(page).toContain("not decided yet");
+    expect(readFileSync(join(out, "index.html"), "utf8")).toContain('href="entries/alpha/"');
+
+    rmSync(join(entries, "beta"), { recursive: true });
+    await build(opts);
+    expect(readdirSync(cache)).toEqual(["alpha"]);
+    expect(existsSync(join(out, "entries", "beta"))).toBe(false);
+    expect(loadEntries(entries).map((e) => e.slug)).toEqual(["alpha"]);
+  });
+
+  test("a failing entry fails the build and leaves no cache for it", async () => {
+    addEntry("broken");
+    const failing: Generator = { ...fakeGenerator([]), run: async () => Promise.reject(new Error("boom")) };
+    const run = build({ entriesDir: entries, outDir: out, cacheDir: cache, generators: { formcad: failing }, convert: fakeConvert, log: () => {} });
+    await expect(run).rejects.toThrow("1 of 2 entries failed: broken");
+    expect(existsSync(join(cache, "broken"))).toBe(false);
+    rmSync(join(entries, "broken"), { recursive: true });
+  });
+
+  test("an unknown generator is an error", async () => {
+    addEntry("odd");
+    writeFileSync(join(entries, "odd", "entry.md"), serializeEntry({ ...meta, generator: "openscad@2021.01" }, "x"));
+    await expect(build({ entriesDir: entries, outDir: out, cacheDir: cache, log: () => {} })).rejects.toThrow('unknown generator "openscad"');
+    rmSync(join(entries, "odd"), { recursive: true });
+  });
+
+  test("the hash follows source, generator version and build version", () => {
+    const base = entryHash(recipe, "formcad@0.34.1", 1);
+    expect(entryHash(recipe, "formcad@0.34.1", 1)).toBe(base);
+    expect(entryHash(recipe, "formcad@0.35.0", 1)).not.toBe(base);
+    expect(entryHash(recipe, "formcad@0.34.1", 2)).not.toBe(base);
+    expect(entryHash(`${recipe} `, "formcad@0.34.1", 1)).not.toBe(base);
+  });
+});
+
+describe("zip", () => {
+  test("recompressing keeps names, order and contents", () => {
+    const text = "<model>" + "vertex ".repeat(2000) + "</model>";
+    const stored = writeZip([
+      { name: "[Content_Types].xml", data: new TextEncoder().encode("<Types/>") },
+      { name: "3D/3dmodel.model", data: new TextEncoder().encode(text) },
+    ]);
+    const again = recompressZip(stored);
+    const entries = readZip(again);
+    expect(entries.map((e) => e.name)).toEqual(["[Content_Types].xml", "3D/3dmodel.model"]);
+    expect(new TextDecoder().decode(entries[1]!.data)).toBe(text);
+    expect(again.length).toBeLessThan(text.length / 10);
+  });
+});

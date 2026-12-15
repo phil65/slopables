@@ -1,0 +1,216 @@
+/**
+ * Builds the site from `entries/`: per entry the generator's outputs (cached by a hash of the source,
+ * the generator version and BUILD_VERSION), then the gallery pages and `index.json`.
+ *
+ *   bun run build [--entries entries] [--out site] [--cache .cache/build] [--jobs 3]
+ */
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { type Entry, loadEntries, splitGenerator } from "./entry.ts";
+import { GENERATORS, type Generator } from "./generators.ts";
+import { convertOutputs, SITE_FILES, type SiteFile } from "./media.ts";
+import { entryHtml, indexHtml, indexJson, type SiteEntry, STYLE } from "./site.ts";
+
+/** Bump when the outputs of an unchanged source change (other options, conversions, ...): every entry rebuilds. */
+export const BUILD_VERSION = 1;
+
+const STAMP = "build.json";
+
+interface Stamp {
+  hash: string;
+  generator: string;
+  ms: number;
+  files: string[];
+}
+
+export function entryHash(source: Uint8Array | string, generator: string, buildVersion = BUILD_VERSION): string {
+  return createHash("sha256")
+    .update(`${generator}\0${buildVersion}\0`)
+    .update(source)
+    .digest("hex")
+    .slice(0, 16);
+}
+
+export interface BuildOptions {
+  entriesDir: string;
+  outDir: string;
+  cacheDir: string;
+  jobs?: number;
+  generators?: Record<string, Generator>;
+  /** Turns the raw outputs into the served files (tests replace it). */
+  convert?: (dir: string) => Promise<void>;
+  log?: (line: string) => void;
+}
+
+export interface EntryResult {
+  slug: string;
+  cached: boolean;
+  ms: number;
+  error?: string;
+}
+
+function generatorFor(entry: Entry, generators: Record<string, Generator>): { gen: Generator; version: string } {
+  const { tool, version } = splitGenerator(entry.meta.generator);
+  const gen = generators[tool];
+  if (!gen) throw new Error(`${entry.slug}: unknown generator "${tool}" (known: ${Object.keys(generators).join(", ")})`);
+  return { gen, version };
+}
+
+interface Planned {
+  entry: Entry;
+  gen: Generator;
+  version: string;
+  sourcePath: string;
+  hash: string;
+  /** The cached outputs have the same hash. */
+  fresh: boolean;
+}
+
+function plan(entry: Entry, generators: Record<string, Generator>, cacheDir: string): Planned {
+  const { gen, version } = generatorFor(entry, generators);
+  const sourcePath = join(entry.dir, gen.sourceFile);
+  if (!existsSync(sourcePath)) throw new Error(`${entry.slug}: no ${gen.sourceFile}`);
+  const hash = entryHash(readFileSync(sourcePath), entry.meta.generator);
+  const dir = join(cacheDir, entry.slug);
+  let fresh = false;
+  if (existsSync(join(dir, STAMP))) {
+    const stamp = JSON.parse(readFileSync(join(dir, STAMP), "utf8")) as Stamp;
+    fresh = stamp.hash === hash && stamp.files.every((f) => existsSync(join(dir, f)));
+  }
+  return { entry, gen, version, sourcePath, hash, fresh };
+}
+
+/** Builds one entry into `<cacheDir>/<slug>/` (via a temp dir, so a failed build leaves no half state). */
+async function buildEntry(p: Planned, cacheDir: string, convert: (dir: string) => Promise<void>): Promise<number> {
+  const dir = join(cacheDir, p.entry.slug);
+  const tmp = `${dir}.tmp`;
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  const started = performance.now();
+  try {
+    await p.gen.run(resolve(p.sourcePath), resolve(tmp), p.version);
+    await convert(tmp);
+  } catch (error) {
+    rmSync(tmp, { recursive: true, force: true });
+    throw error;
+  }
+  const ms = Math.round(performance.now() - started);
+  const files = Object.values(SITE_FILES).filter((f) => existsSync(join(tmp, f)));
+  const stamp: Stamp = { hash: p.hash, generator: p.entry.meta.generator, ms, files };
+  writeFileSync(join(tmp, STAMP), `${JSON.stringify(stamp, null, 2)}\n`);
+  rmSync(dir, { recursive: true, force: true });
+  renameSync(tmp, dir);
+  return ms;
+}
+
+/** Runs `fn` over `items` with at most `jobs` at a time, in order of the results. */
+async function pool<T, R>(items: T[], jobs: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(jobs, items.length) }, worker));
+  return results;
+}
+
+/** Copies an entry's cached outputs and source into the site and describes them. */
+function publishEntry(entry: Entry, gen: Generator, cacheDir: string, outDir: string): SiteEntry {
+  const rel = `entries/${entry.slug}`;
+  const dest = join(outDir, rel);
+  mkdirSync(dest, { recursive: true });
+  const files: SiteEntry["files"] = {};
+  for (const [key, file] of Object.entries(SITE_FILES) as [SiteFile, string][]) {
+    const from = join(cacheDir, entry.slug, file);
+    if (!existsSync(from)) continue;
+    copyFileSync(from, join(dest, file));
+    files[key] = { path: `${rel}/${file}`, bytes: statSync(from).size };
+  }
+  const sourcePath = join(entry.dir, gen.sourceFile);
+  copyFileSync(sourcePath, join(dest, gen.sourceFile));
+  files.source = { path: `${rel}/${gen.sourceFile}`, bytes: statSync(sourcePath).size };
+  const site: SiteEntry = {
+    entry,
+    params: gen.params(readFileSync(sourcePath, "utf8")),
+    generatorHomepage: gen.homepage,
+    files,
+  };
+  writeFileSync(join(dest, "index.html"), entryHtml(site));
+  return site;
+}
+
+export async function build(options: BuildOptions): Promise<EntryResult[]> {
+  const { entriesDir, outDir, cacheDir } = options;
+  const generators = options.generators ?? GENERATORS;
+  const log = options.log ?? console.log;
+  const entries = loadEntries(entriesDir);
+  mkdirSync(cacheDir, { recursive: true });
+  const planned = entries.map((entry) => plan(entry, generators, cacheDir));
+
+  // Drop cached outputs of entries that are gone.
+  const slugs = new Set(entries.map((e) => e.slug));
+  for (const name of readdirSync(cacheDir)) if (!slugs.has(name)) rmSync(join(cacheDir, name), { recursive: true, force: true });
+
+  // Fetch each generator version once before the parallel builds (concurrent `npx` installs race).
+  const toPrepare = new Map(planned.filter((p) => !p.fresh).map((p) => [p.entry.meta.generator, p]));
+  for (const { gen, version } of toPrepare.values()) await gen.prepare?.(version);
+
+  const results = await pool(planned, options.jobs ?? 3, async (p): Promise<EntryResult> => {
+    const slug = p.entry.slug;
+    if (p.fresh) {
+      log(`cached  ${slug}`);
+      return { slug, cached: true, ms: 0 };
+    }
+    try {
+      const ms = await buildEntry(p, cacheDir, options.convert ?? convertOutputs);
+      log(`built   ${slug} in ${(ms / 1000).toFixed(1)} s`);
+      return { slug, cached: false, ms };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      log(`FAILED  ${slug}: ${message}`);
+      return { slug, cached: false, ms: 0, error: message };
+    }
+  });
+  const failed = results.filter((r) => r.error);
+  if (failed.length) throw new Error(`${failed.length} of ${entries.length} entries failed: ${failed.map((r) => r.slug).join(", ")}`);
+
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
+  const site = planned.map(({ entry, gen }) => publishEntry(entry, gen, cacheDir, outDir));
+  writeFileSync(join(outDir, "index.html"), indexHtml(site));
+  writeFileSync(join(outDir, "index.json"), indexJson(site));
+  writeFileSync(join(outDir, "style.css"), STYLE);
+  return results;
+}
+
+if (import.meta.main) {
+  const { values } = parseArgs({
+    options: {
+      entries: { type: "string", default: "entries" },
+      out: { type: "string", default: "site" },
+      cache: { type: "string", default: ".cache/build" },
+      jobs: { type: "string", default: String(Math.max(1, Math.min(3, availableParallelism()))) },
+    },
+  });
+  const started = performance.now();
+  try {
+    const results = await build({
+      entriesDir: values.entries,
+      outDir: values.out,
+      cacheDir: values.cache,
+      jobs: Number(values.jobs),
+    });
+    const built = results.filter((r) => !r.cached).length;
+    const secs = ((performance.now() - started) / 1000).toFixed(1);
+    console.log(`${results.length} entries: ${built} built, ${results.length - built} cached; site in ${values.out}/ (${secs} s)`);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+}

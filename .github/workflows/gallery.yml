@@ -1,0 +1,57 @@
+name: Gallery
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gallery-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: oven-sh/setup-bun@v2.2.0
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+      - name: Install ffmpeg (webp conversion)
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+      # Built outputs per entry, keyed by a hash inside the build: only changed entries rebuild.
+      # The key changes with any input, so each run saves its state; restore takes the newest.
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            .cache/build
+            ~/.npm
+          key: gallery-${{ hashFiles('entries/**', 'src/**', 'bun.lock') }}
+          restore-keys: gallery-
+      - run: bun run build
+      - uses: actions/upload-pages-artifact@v5.0.0
+        if: github.event_name != 'pull_request'
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1

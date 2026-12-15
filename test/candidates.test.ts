@@ -1,0 +1,181 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  defaultKind,
+  describeFromReply,
+  finalReply,
+  findRunDirs,
+  group,
+  isCandidate,
+  nameTokens,
+  readRun,
+  type Shape,
+  sigmoidScore,
+  similarity,
+  stem,
+} from "../src/candidates.ts";
+import { entryFromRun, formatCandidates } from "../src/import.ts";
+
+const tmp = mkdtempSync(join(tmpdir(), "cad-library-candidates-"));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+/** Writes a run folder like formcad's eval runner does. */
+function fakeRun(
+  experiment: string,
+  task: string,
+  variant: string,
+  repeat: number,
+  opts: { name?: string; status?: string; passed?: number; recipe?: boolean; answer?: string } = {},
+): string {
+  const dir = join(tmp, experiment, task, "0.34.1", variant, String(repeat));
+  mkdirSync(join(dir, "artifacts"), { recursive: true });
+  const passed = opts.passed ?? 10;
+  writeFileSync(
+    join(dir, "digest.json"),
+    JSON.stringify({
+      experiment_id: experiment,
+      task_id: task,
+      server_id: "0.34.1",
+      variant_id: variant,
+      repeat,
+      status: opts.status ?? "passed",
+      checks: { passed, total: 10, failed: [] },
+      server: { name: "formcad", version: "0.34.1" },
+      agent: { type: "claude-code", model: variant },
+    }),
+  );
+  if (opts.recipe !== false) {
+    writeFileSync(
+      join(dir, "artifacts", "recipe.json"),
+      JSON.stringify({ name: opts.name ?? "Thing", params: { crankR: 8, rodL: 40 }, steps: [] }),
+    );
+  }
+  if (opts.answer) writeFileSync(join(dir, "run.json"), JSON.stringify({ turns: [{ prompt: "p", answer: opts.answer }] }));
+  return dir;
+}
+
+const shape = (name: string): Shape => ({ name: nameTokens(name), structure: new Set() });
+
+describe("names and similarity", () => {
+  test("stem joins word forms", () => {
+    expect(stem("hinged")).toBe(stem("hinge"));
+    expect(stem("driven")).toBe(stem("drive"));
+    expect(stem("boxes")).not.toBe("");
+  });
+
+  test("tokens drop stopwords, split hyphens and camelCase, map synonyms", () => {
+    expect([...nameTokens("Crank-slider press")]).toEqual(["crank", "slider", "press"]);
+    expect([...nameTokens("fourBar with a pin")]).toEqual(["four", "bar", "pin"]);
+    expect(nameTokens("Hinged case")).toEqual(nameTokens("hinge box"));
+  });
+
+  test("same kind of object is similar, different kinds are not", () => {
+    expect(similarity(shape("crank-slider"), shape("Crank-slider press"))).toBeGreaterThanOrEqual(0.5);
+    expect(similarity(shape("Geneva drive"), shape("Geneva-driven slider"))).toBeGreaterThanOrEqual(0.5);
+    expect(similarity(shape("Rotary pill carousel"), shape("Planetary gearbox"))).toBeLessThan(0.5);
+    expect(similarity(shape("crank-slider"), shape("Geneva-driven slider"))).toBeLessThan(0.5);
+  });
+
+  test("group keeps alike items together, best first", () => {
+    const items = [
+      { name: "crank-slider", score: 50 },
+      { name: "Planetary gearbox", score: 90 },
+      { name: "Crank-slider press", score: 70 },
+    ];
+    const groups = group(items, (i) => shape(i.name), (i) => i.score);
+    expect(groups.map((g) => g.map((i) => i.name))).toEqual([
+      ["Planetary gearbox"],
+      ["Crank-slider press", "crank-slider"],
+    ]);
+  });
+
+  test("default kind drops the with-clause", () => {
+    expect(defaultKind("Bayonet canister with sliding shutter")).toBe("bayonet canister");
+  });
+
+  test("sigmoid score", () => {
+    expect(sigmoidScore(0)).toBe(50);
+    expect(sigmoidScore(1.5442510462990162)).toBe(82);
+  });
+});
+
+describe("description from the final reply", () => {
+  const answer =
+    "I'll read the manual first.The manual covers it.I built a pin-hinged box: a base, a lid and a pin. It is in `pin-hinge-box`, and the last successful build is the result.\n\n" +
+    "**What it is**\n- **Base:** a box with knuckles.\n- **Lid:** a plate.\n\n" +
+    "**Parameters and ranges**\n\n| Param | Range |\n|---|---|\n| `w` | 40–90 |\n\n" +
+    "**What got in the way**\n- Param check detail was hidden.";
+
+  test("finalReply finds the last message", () => {
+    expect(finalReply(answer).startsWith("I built a pin-hinged box")).toBe(true);
+    expect(finalReply("Only one message. No more.")).toBe("Only one message. No more.");
+  });
+
+  test("keeps the lead and the parts, drops status, params and complaints", () => {
+    const text = describeFromReply(finalReply(answer));
+    expect(text).toBe("A pin-hinged box: a base, a lid and a pin.\n\n- **Base:** a box with knuckles.\n- **Lid:** a plate.");
+  });
+
+  test("markdown headings and other kept sections", () => {
+    const reply = "I built an engine (`modelId: engine`). The last build has no warnings.\n\n## What it is\nA piston.\n\n## Motion\nIt turns.\n\n## How I checked it\nChecks.";
+    expect(describeFromReply(reply)).toBe("An engine.\n\nA piston.\n\n**Motion**\n\nIt turns.");
+  });
+});
+
+describe("runs", () => {
+  const good = fakeRun("exp", "machine", "sonnet", 1, { name: "Crank-slider press", answer: "I built a crank-slider press. All checks pass." });
+  fakeRun("exp", "machine", "haiku", 1, { name: "crank-slider" });
+  fakeRun("exp", "machine", "haiku", 2, { status: "failed", passed: 7 });
+  fakeRun("exp", "invent", "haiku", 1, { recipe: false });
+  mkdirSync(join(tmp, "exp", "judgments"), { recursive: true });
+  writeFileSync(
+    join(tmp, "exp", "judgments", "machine.json"),
+    JSON.stringify({
+      scores: {
+        "0.34.1/sonnet/1": { score: 1.5442510462990162, rank: 1 },
+        "0.34.1/haiku/1": { score: -0.5, rank: 2 },
+        "0.34.1/haiku/2": { score: -1, rank: 3 },
+      },
+      batches: [{ runs: { A: { key: "0.34.1/sonnet/1" }, B: { key: "0.34.1/haiku/1" } }, reasons: { A: "Best.", B: "A plain slider." } }],
+    }),
+  );
+
+  test("finds runs, skips non-candidates, reads the judge", () => {
+    const runs = findRunDirs([join(tmp, "exp")]).map(readRun);
+    expect(runs).toHaveLength(4);
+    expect(runs.filter(isCandidate).map((r) => r.name).sort()).toEqual(["Crank-slider press", "crank-slider"]);
+    const best = readRun(good);
+    expect(best.judge).toMatchObject({ score: 82, rank: 1, of: 3, reasons: ["Best."] });
+    expect(best.generator).toBe("formcad@0.34.1");
+  });
+
+  test("the listing groups the two crank-sliders and marks entries already in the library", () => {
+    const runs = findRunDirs([join(tmp, "exp")]).map(readRun);
+    const text = formatCandidates(runs, new Map([["exp/machine/haiku/1", "crank-slider"]]), tmp);
+    expect(text).toContain("4 runs, 2 candidates");
+    expect(text).toContain("1. crank-slider press (2 alike: keep the best)");
+    expect(text).toContain("[in library: crank-slider]");
+    expect(text).toContain("status failed");
+    expect(text).toContain("no recipe.json");
+  });
+
+  test("entry frontmatter from a run; description from run.json, else the judge", () => {
+    const { meta, description } = entryFromRun(readRun(good), { tags: ["mechanism"], today: "2026-12-15" });
+    expect(meta).toMatchObject({
+      name: "Crank-slider press",
+      kind: "crank-slider press",
+      tags: ["mechanism"],
+      generator: "formcad@0.34.1",
+      license: "",
+      added: "2026-12-15",
+      source: { experiment: "exp", task: "machine", variant: "sonnet", repeat: 1, agent: "claude-code sonnet" },
+      judge: { score: 82, rank: 1, of: 3 },
+      checks: { passed: 10, total: 10 },
+    });
+    expect(description).toBe("A crank-slider press.");
+    const other = entryFromRun(readRun(join(tmp, "exp", "machine", "0.34.1", "haiku", "1")));
+    expect(other.description).toBe("A plain slider.");
+  });
+});

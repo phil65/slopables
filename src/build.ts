@@ -135,7 +135,7 @@ async function pool<T, R>(items: T[], jobs: number, fn: (item: T) => Promise<R>)
 }
 
 /** Copies an entry's cached outputs and source into the site and describes them. */
-function publishEntry({ entry, gen, hash }: Planned, selection: Selection, cacheDir: string, outDir: string): SiteEntry {
+function prepareSiteEntry({ entry, gen, hash }: Planned, selection: Selection, cacheDir: string, outDir: string): { site: SiteEntry; dest: string } {
   if (!hasOutputs(join(cacheDir, entry.slug), hash)) throw new Error(`${entry.slug}: no built outputs to publish`);
   const rel = `entries/${entry.slug}`;
   const dest = join(outDir, rel);
@@ -157,8 +157,7 @@ function publishEntry({ entry, gen, hash }: Planned, selection: Selection, cache
     files,
     selection,
   };
-  writeFileSync(join(dest, "index.html"), entryHtml(site));
-  return site;
+  return { site, dest };
 }
 
 export async function build(options: BuildOptions): Promise<EntryResult[]> {
@@ -211,7 +210,16 @@ export async function build(options: BuildOptions): Promise<EntryResult[]> {
   const selections = selectDefaults(
     entries.map((e) => ({ slug: e.slug, group: e.meta.group, featured: e.meta.featured, score: e.meta.judge?.score })),
   );
-  const site = planned.map((p) => publishEntry(p, selections.get(p.entry.slug)!, cacheDir, outDir));
+  const prepared = planned.map((p) => prepareSiteEntry(p, selections.get(p.entry.slug)!, cacheDir, outDir));
+  const site = prepared.map((p) => p.site);
+  const byGroup = new Map<string, SiteEntry[]>();
+  for (const s of site) {
+    if (s.entry.meta.group) byGroup.set(s.entry.meta.group, [...(byGroup.get(s.entry.meta.group) ?? []), s]);
+  }
+  for (const { site: s, dest } of prepared) {
+    const peers = s.entry.meta.group ? (byGroup.get(s.entry.meta.group) ?? []) : [];
+    writeFileSync(join(dest, "index.html"), entryHtml(s, peers));
+  }
   writeFileSync(join(outDir, "index.html"), indexHtml(site));
   writeFileSync(join(outDir, "index.json"), indexJson(site));
   writeFileSync(join(outDir, "style.css"), STYLE);

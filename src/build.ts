@@ -16,7 +16,7 @@ import { selectDefaults, type Selection } from "./select.ts";
 import { entryHtml, indexHtml, indexJson, type SiteEntry, STYLE } from "./site.ts";
 
 /** Bump when the outputs of an unchanged source change (other options, conversions, ...): every entry rebuilds. */
-export const BUILD_VERSION = 1;
+export const BUILD_VERSION = 2;
 
 const STAMP = "build.json";
 

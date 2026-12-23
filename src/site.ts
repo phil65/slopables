@@ -41,6 +41,7 @@ export function isSafeUrl(url: string): boolean {
     .replace(/&(amp|quot|lt|gt|apos|colon|tab|newline);/gi, (_, n: string) =>
       ({ amp: "&", quot: '"', lt: "<", gt: ">", apos: "'", colon: ":", tab: "", newline: "" })[n.toLowerCase()] ?? "",
     )
+    // eslint-disable-next-line no-control-regex -- control characters can hide a scheme
     .replace(/[\u0000-\u0020\u007f-\u009f]/g, "");
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(decoded);
   return !scheme || SAFE_SCHEMES.has(scheme[1]!.toLowerCase());

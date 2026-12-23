@@ -89,12 +89,14 @@ the gallery shows by default), `score`, `group`, `featured`, `rating`, `checks` 
 ```bash
 bun run build      # entries/ -> site/, outputs cached in .cache/build/
 bun test
-bun run typecheck
+bun run typecheck  # bun check
+bun run lint
+bun run fmt
 ```
 
-Needs Node with npm and `ffmpeg` with libwebp. Generators install the pinned version once into
-`.cache/tools/<tool>@<version>/` (formcad: `npm install formcad@<version>`, then its CLI runs with
-`node`); versions no entry uses any more are removed. Per entry the build:
+Needs Bun and `ffmpeg` with libwebp. Generators install the pinned version once into
+`.cache/tools/<tool>@<version>/` (formcad: `bun add formcad@<version>`, then its CLI runs with
+`bun`); versions no entry uses any more are removed. Per entry the build:
 
 1. Runs the generator: `formcad build recipe.json --no-param-check -o model.glb -o model.step
    -o model.3mf -o still.png -o turntable.apng --view iso --layout single`, with the formcad

@@ -4,7 +4,7 @@
  * converts these for the web (`media.ts`), whatever made them. Today there is only formcad; an
  * OpenSCAD or build123d generator would be one more object here.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 /** A parameter a user can change, for the entry page. */
@@ -35,7 +35,7 @@ export interface Generator {
 
 /**
  * Runs a command, throws with its output when it fails or takes longer than `timeoutMs`. The timeout
- * kills only this process: run the tool itself, not a launcher like `npx` whose child would outlive
+ * kills only this process: run the tool itself, not a launcher like `bunx` whose child would outlive
  * it and keep the pipes open.
  */
 export async function run(cmd: string[], cwd: string, timeoutMs = 300_000): Promise<string> {
@@ -56,8 +56,8 @@ export async function run(cmd: string[], cwd: string, timeoutMs = 300_000): Prom
 const RAW_OUTPUTS = ["model.glb", "model.step", "model.3mf", "still.png", "turntable.apng"];
 
 /**
- * Installs `formcad@<version>` once into `<toolsDir>/formcad@<version>/` (npm, through a temp dir so
- * a failed install leaves nothing) and returns the path of its CLI.
+ * Installs `formcad@<version>` once into `<toolsDir>/formcad@<version>/` (`bun add`, through a temp
+ * dir so a failed install leaves nothing) and returns the path of its CLI.
  */
 async function formcadCli(version: string, toolsDir: string): Promise<string> {
   const dir = resolve(toolsDir, `formcad@${version}`);
@@ -66,7 +66,9 @@ async function formcadCli(version: string, toolsDir: string): Promise<string> {
     const tmp = `${dir}.tmp`;
     rmSync(tmp, { recursive: true, force: true });
     mkdirSync(tmp, { recursive: true });
-    await run(["npm", "install", "--prefix", tmp, "--no-audit", "--no-fund", "--loglevel=error", `formcad@${version}`], tmp);
+    // Its own package.json, or bun add would install into the one of this repo
+    writeFileSync(join(tmp, "package.json"), `${JSON.stringify({ name: "formcad-tool", private: true })}\n`);
+    await run([process.execPath, "add", `formcad@${version}`], tmp);
     rmSync(dir, { recursive: true, force: true });
     renameSync(tmp, dir);
   }
@@ -88,7 +90,7 @@ export const formcad: Generator = {
     // default model.
     const outputs = RAW_OUTPUTS.flatMap((name) => ["-o", join(outDir, name)]);
     await run(
-      ["node", cli, "build", sourcePath, "--no-param-check", "--no-trace", ...outputs, "--view", "iso", "--layout", "single"],
+      [process.execPath, cli, "build", sourcePath, "--no-param-check", "--no-trace", ...outputs, "--view", "iso", "--layout", "single"],
       outDir,
     );
   },

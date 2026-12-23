@@ -8,8 +8,10 @@ the script that builds its static gallery. Read `README.md` for the entry format
 ```bash
 bun install
 bun test
-bun run typecheck
-bun run build                          # entries/ -> site/ (needs node + ffmpeg with libwebp)
+bun run typecheck                      # bun check
+bun run lint                           # warnings fail
+bun run fmt                            # src/ and test/ only
+bun run build                          # entries/ -> site/ (needs ffmpeg with libwebp)
 bun run import <results-dir>...        # candidates from formcad eval results
 bun run import --add-all <results-dir>... [--generator formcad@X]
 bun run import --add <run-dir> --tags a,b [--kind k] [--slug s]

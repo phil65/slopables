@@ -13,10 +13,12 @@
     "import": "bun run src/import.ts",
     "build": "bun run src/build.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check",
+    "lint": "bun lint --no-script --max-warnings=0 src test",
+    "fmt": "bun fmt --no-script src test",
+    "fmt:check": "bun fmt --no-script --check src test"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0"
   }
 }

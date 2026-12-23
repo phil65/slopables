@@ -66,7 +66,8 @@ export function entryFromRun(
 const GENERATOR = /^[a-z0-9][\w.-]*@[\w.+-]+$/i;
 
 function checkGenerator(generator: string | undefined): string | undefined {
-  if (generator !== undefined && !GENERATOR.test(generator)) throw new Error(`--generator must be <tool>@<version> (got "${generator}")`);
+  if (generator !== undefined && !GENERATOR.test(generator))
+    throw new Error(`--generator must be <tool>@<version> (got "${generator}")`);
   return generator;
 }
 
@@ -110,7 +111,11 @@ export function assignGroups(runs: Run[], library: LibraryItem[]): Map<Run, stri
   ];
   const used = new Set(library.flatMap((l) => (l.group ? [l.group] : [])));
   const result = new Map<Run, string>();
-  for (const members of group(items, (i) => i.shape, (i) => i.score)) {
+  for (const members of group(
+    items,
+    (i) => i.shape,
+    (i) => i.score,
+  )) {
     const counts = new Map<string, number>();
     for (const m of members) if (m.lib?.group) counts.set(m.lib.group, (counts.get(m.lib.group) ?? 0) + 1);
     let key = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
@@ -182,7 +187,12 @@ export function formatCandidates(
     `${runs.length} runs, ${candidates.length} candidates (all checks passed, with recipe.json)${skipped ? `, ${skipped} skipped` : ""}.`,
   );
   for (const run of runs.filter((r) => !isCandidate(r))) {
-    const why = run.status !== "passed" ? `status ${run.status}` : !run.recipePath ? "no recipe.json" : `checks ${run.checks.passed}/${run.checks.total}`;
+    const why =
+      run.status !== "passed"
+        ? `status ${run.status}`
+        : !run.recipePath
+          ? "no recipe.json"
+          : `checks ${run.checks.passed}/${run.checks.total}`;
     lines.push(`  skipped ${shown(run.dir, cwd)}: ${why}`);
   }
   const score = (r: Run) => r.judge?.score ?? -1;
@@ -210,7 +220,8 @@ function addEntry(
 ) {
   const run = readRun(resolve(runDir));
   if (!run.recipePath) throw new Error(`${runDir}: no artifacts/recipe.json`);
-  if (!isCandidate(run)) console.warn(`warning: the run did not pass every check (${run.checks.passed}/${run.checks.total}, ${run.status})`);
+  if (!isCandidate(run))
+    console.warn(`warning: the run did not pass every check (${run.checks.passed}/${run.checks.total}, ${run.status})`);
   const slug = options.slug ? slugify(options.slug) : slugify(run.name);
   const dir = join(options.entriesDir, slug);
   if (existsSync(dir) && !options.force) throw new Error(`${dir} exists (pick another --slug, or --force)`);
@@ -218,7 +229,9 @@ function addEntry(
   const group = assignGroups([run], library).get(run);
   const { meta, description } = entryFromRun(run, { ...options, generator: checkGenerator(options.generator), group });
   writeEntry(dir, run, meta, description);
-  console.log(`added ${dir}/ (${meta.name}, ${meta.generator}, group ${group}). Read entry.md: the description is a first draft.`);
+  console.log(
+    `added ${dir}/ (${meta.name}, ${meta.generator}, group ${group}). Read entry.md: the description is a first draft.`,
+  );
 }
 
 if (import.meta.main) {
@@ -245,7 +258,10 @@ if (import.meta.main) {
   bun run import --add-all <results-dir>... [--generator tool@version]
                                       add every run that passed its checks and is not in the library yet`);
     } else if (values.add) {
-      const tags = values.tags?.split(",").map((t) => t.trim()).filter(Boolean);
+      const tags = values.tags
+        ?.split(",")
+        .map((t) => t.trim())
+        .filter(Boolean);
       addEntry(values.add, {
         slug: values.slug,
         kind: values.kind,
@@ -258,7 +274,9 @@ if (import.meta.main) {
       const added = addAll(positionals, { entriesDir: values.entries, generator: values.generator });
       for (const a of added) {
         const score = a.run.judge ? String(a.run.judge.score).padStart(3) : "  -";
-        console.log(`added ${score}  ${a.slug}  [group: ${a.group}]  ${a.run.experiment}/${a.run.task} ${a.run.variant}/${a.run.repeat}`);
+        console.log(
+          `added ${score}  ${a.slug}  [group: ${a.group}]  ${a.run.experiment}/${a.run.task} ${a.run.variant}/${a.run.repeat}`,
+        );
       }
       console.log(`${added.length} entries added to ${values.entries}/. The descriptions are first drafts.`);
     } else {

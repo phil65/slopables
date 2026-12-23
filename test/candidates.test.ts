@@ -53,7 +53,8 @@ function fakeRun(
       JSON.stringify({ name: opts.name ?? "Thing", params: { crankR: 8, rodL: 40 }, steps: [] }),
     );
   }
-  if (opts.answer) writeFileSync(join(dir, "run.json"), JSON.stringify({ turns: [{ prompt: "p", answer: opts.answer }] }));
+  if (opts.answer)
+    writeFileSync(join(dir, "run.json"), JSON.stringify({ turns: [{ prompt: "p", answer: opts.answer }] }));
   return dir;
 }
 
@@ -85,7 +86,11 @@ describe("names and similarity", () => {
       { name: "Planetary gearbox", score: 90 },
       { name: "Crank-slider press", score: 70 },
     ];
-    const groups = group(items, (i) => shape(i.name), (i) => i.score);
+    const groups = group(
+      items,
+      (i) => shape(i.name),
+      (i) => i.score,
+    );
     expect(groups.map((g) => g.map((i) => i.name))).toEqual([
       ["Planetary gearbox"],
       ["Crank-slider press", "crank-slider"],
@@ -121,17 +126,23 @@ describe("description from the final reply", () => {
 
   test("keeps the lead and the parts, drops status, params and complaints", () => {
     const text = describeFromReply(finalReply(answer));
-    expect(text).toBe("A pin-hinged box: a base, a lid and a pin.\n\n- **Base:** a box with knuckles.\n- **Lid:** a plate.");
+    expect(text).toBe(
+      "A pin-hinged box: a base, a lid and a pin.\n\n- **Base:** a box with knuckles.\n- **Lid:** a plate.",
+    );
   });
 
   test("markdown headings and other kept sections", () => {
-    const reply = "I built an engine (`modelId: engine`). The last build has no warnings.\n\n## What it is\nA piston.\n\n## Motion\nIt turns.\n\n## How I checked it\nChecks.";
+    const reply =
+      "I built an engine (`modelId: engine`). The last build has no warnings.\n\n## What it is\nA piston.\n\n## Motion\nIt turns.\n\n## How I checked it\nChecks.";
     expect(describeFromReply(reply)).toBe("An engine.\n\nA piston.\n\n**Motion**\n\nIt turns.");
   });
 });
 
 describe("runs", () => {
-  const good = fakeRun("exp", "machine", "sonnet", 1, { name: "Crank-slider press", answer: "I built a crank-slider press. All checks pass." });
+  const good = fakeRun("exp", "machine", "sonnet", 1, {
+    name: "Crank-slider press",
+    answer: "I built a crank-slider press. All checks pass.",
+  });
   fakeRun("exp", "machine", "haiku", 1, { name: "crank-slider" });
   fakeRun("exp", "machine", "haiku", 2, { status: "failed", passed: 7 });
   fakeRun("exp", "invent", "haiku", 1, { recipe: false });
@@ -144,14 +155,24 @@ describe("runs", () => {
         "0.34.1/haiku/1": { score: -0.5, rank: 2 },
         "0.34.1/haiku/2": { score: -1, rank: 3 },
       },
-      batches: [{ runs: { A: { key: "0.34.1/sonnet/1" }, B: { key: "0.34.1/haiku/1" } }, reasons: { A: "Best.", B: "A plain slider." } }],
+      batches: [
+        {
+          runs: { A: { key: "0.34.1/sonnet/1" }, B: { key: "0.34.1/haiku/1" } },
+          reasons: { A: "Best.", B: "A plain slider." },
+        },
+      ],
     }),
   );
 
   test("finds runs, skips non-candidates, reads the judge", () => {
     const runs = findRunDirs([join(tmp, "exp")]).map(readRun);
     expect(runs).toHaveLength(4);
-    expect(runs.filter(isCandidate).map((r) => r.name).sort()).toEqual(["Crank-slider press", "crank-slider"]);
+    expect(
+      runs
+        .filter(isCandidate)
+        .map((r) => r.name)
+        .sort(),
+    ).toEqual(["Crank-slider press", "crank-slider"]);
     const best = readRun(good);
     expect(best.judge).toMatchObject({ score: 82, rank: 1, of: 3, reasons: ["Best."] });
     expect(best.generator).toBe("formcad@0.34.1");
@@ -193,7 +214,14 @@ describe("runs", () => {
       generator: "formcad@0.34.1",
       license: "",
       added: "2026-12-15",
-      source: { experiment: "exp", task: "machine", server: "0.34.1", variant: "sonnet", repeat: 1, agent: "claude-code sonnet" },
+      source: {
+        experiment: "exp",
+        task: "machine",
+        server: "0.34.1",
+        variant: "sonnet",
+        repeat: 1,
+        agent: "claude-code sonnet",
+      },
       judge: { score: 82, rank: 1, of: 3 },
       checks: { passed: 10, total: 10 },
     });
@@ -217,7 +245,13 @@ describe("--add-all", () => {
   mkdirSync(join(results, "judgments"), { recursive: true });
   writeFileSync(
     join(results, "judgments", "machine.json"),
-    JSON.stringify({ scores: { "0.34.1/sonnet/1": { score: 2, rank: 1 }, "0.34.1/haiku/1": { score: 0, rank: 2 }, "0.34.1/haiku/2": { score: -1, rank: 3 } } }),
+    JSON.stringify({
+      scores: {
+        "0.34.1/sonnet/1": { score: 2, rank: 1 },
+        "0.34.1/haiku/1": { score: 0, rank: 2 },
+        "0.34.1/haiku/2": { score: -1, rank: 3 },
+      },
+    }),
   );
   const entriesDir = join(tmp, "library");
 
@@ -230,9 +264,17 @@ describe("--add-all", () => {
       ["planetary-gearbox", "planetary-gearbox"],
     ]);
     const entries = loadEntries(entriesDir);
-    expect(entries.map((e) => e.slug)).toEqual(["crank-slider", "crank-slider-press", "crank-slider-press-2", "planetary-gearbox"]);
+    expect(entries.map((e) => e.slug)).toEqual([
+      "crank-slider",
+      "crank-slider-press",
+      "crank-slider-press-2",
+      "planetary-gearbox",
+    ]);
     expect(entries.every((e) => e.meta.generator === "formcad@0.34.2")).toBe(true);
-    expect(entries.find((e) => e.slug === "crank-slider-press")!.meta).toMatchObject({ group: "crank-slider-press", judge: { score: 88 } });
+    expect(entries.find((e) => e.slug === "crank-slider-press")!.meta).toMatchObject({
+      group: "crank-slider-press",
+      judge: { score: 88 },
+    });
   });
 
   test("a second run adds only new runs, into the existing groups", () => {

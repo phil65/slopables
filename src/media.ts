@@ -30,7 +30,17 @@ const ffmpeg = (cwd: string, args: string[]) => run(["ffmpeg", "-v", "error", "-
 /** Replaces the raw images in `dir` by the served ones and recompresses the 3MF in place. */
 export async function convertOutputs(dir: string): Promise<void> {
   if (!existsSync(join(dir, "still.png"))) throw new Error(`${dir}: the generator wrote no still.png`);
-  await ffmpeg(dir, ["-i", "still.png", "-vf", `${UNFRAME},scale=${THUMB_WIDTH}:-2`, "-c:v", "libwebp", "-quality", "80", SITE_FILES.thumbnail]);
+  await ffmpeg(dir, [
+    "-i",
+    "still.png",
+    "-vf",
+    `${UNFRAME},scale=${THUMB_WIDTH}:-2`,
+    "-c:v",
+    "libwebp",
+    "-quality",
+    "80",
+    SITE_FILES.thumbnail,
+  ]);
   await ffmpeg(dir, ["-i", "still.png", "-vf", UNFRAME, "-c:v", "libwebp", "-quality", "85", SITE_FILES.still]);
   if (existsSync(join(dir, "turntable.apng"))) {
     await ffmpeg(dir, [

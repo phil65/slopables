@@ -71,8 +71,16 @@ describe("pages", () => {
   });
 
   test("links and images only with safe URLs", () => {
-    for (const url of ["https://x.y/a", "http://x", "mailto:a@b.c", "../rel", "#top", "page.html"]) expect(isSafeUrl(url)).toBe(true);
-    for (const url of ["javascript:alert(1)", " JavaScript:x", "java\tscript:x", "data:text/html,x", "vbscript:x", "javascript&#58;x"]) {
+    for (const url of ["https://x.y/a", "http://x", "mailto:a@b.c", "../rel", "#top", "page.html"])
+      expect(isSafeUrl(url)).toBe(true);
+    for (const url of [
+      "javascript:alert(1)",
+      " JavaScript:x",
+      "java\tscript:x",
+      "data:text/html,x",
+      "vbscript:x",
+      "javascript&#58;x",
+    ]) {
       expect(isSafeUrl(url)).toBe(false);
     }
     const html = markdown("[a](javascript:alert(1)) [b](https://ok.example) ![i](data:image/svg+xml,x) <b>raw</b>");
@@ -129,7 +137,14 @@ describe("build", () => {
     addEntry("alpha");
     addEntry("beta");
     const calls: string[] = [];
-    const opts = { entriesDir: entries, outDir: out, cacheDir: cache, generators: { formcad: fakeGenerator(calls) }, convert: fakeConvert, log: () => {} };
+    const opts = {
+      entriesDir: entries,
+      outDir: out,
+      cacheDir: cache,
+      generators: { formcad: fakeGenerator(calls) },
+      convert: fakeConvert,
+      log: () => {},
+    };
 
     const first = await build(opts);
     expect(first.map((r) => r.cached)).toEqual([false, false]);
@@ -170,7 +185,14 @@ describe("build", () => {
   test("a failing entry fails the build and leaves no cache for it", async () => {
     addEntry("broken");
     const failing: Generator = { ...fakeGenerator([]), run: async () => Promise.reject(new Error("boom")) };
-    const run = build({ entriesDir: entries, outDir: out, cacheDir: cache, generators: { formcad: failing }, convert: fakeConvert, log: () => {} });
+    const run = build({
+      entriesDir: entries,
+      outDir: out,
+      cacheDir: cache,
+      generators: { formcad: failing },
+      convert: fakeConvert,
+      log: () => {},
+    });
     await expect(run).rejects.toThrow("1 of 2 entries failed: broken");
     expect(existsSync(join(cache, "broken"))).toBe(false);
     rmSync(join(entries, "broken"), { recursive: true });
@@ -186,12 +208,26 @@ describe("build", () => {
     write("g-weak", { group: "g", judge: { score: 70 }, rating: 40 });
     write("secret", { hidden: true, judge: { score: 99 } });
     const calls: string[] = [];
-    await build({ entriesDir: entries, outDir: out, cacheDir: cache, generators: { formcad: fakeGenerator(calls) }, convert: fakeConvert, log: () => {} });
+    await build({
+      entriesDir: entries,
+      outDir: out,
+      cacheDir: cache,
+      generators: { formcad: fakeGenerator(calls) },
+      convert: fakeConvert,
+      log: () => {},
+    });
     expect(calls).not.toContain("0.34.1:secret");
     const index = JSON.parse(readFileSync(join(out, "index.json"), "utf8"));
     const bySlug = Object.fromEntries(index.entries.map((e: { slug: string }) => [e.slug, e]));
     expect(bySlug.secret).toBeUndefined();
-    expect(bySlug["g-best"]).toMatchObject({ default: true, score: 80, group: "g", featured: false, rating: null, model: { variant: "sonnet" } });
+    expect(bySlug["g-best"]).toMatchObject({
+      default: true,
+      score: 80,
+      group: "g",
+      featured: false,
+      rating: null,
+      model: { variant: "sonnet" },
+    });
     expect(bySlug["g-weak"]).toMatchObject({ default: true, score: 70, rating: 40 });
     const html = readFileSync(join(out, "index.html"), "utf8");
     expect(html).not.toContain("secret");
@@ -201,18 +237,32 @@ describe("build", () => {
 
   test("jobs must be a positive integer", async () => {
     for (const jobs of [0, -1, Number.NaN, 1.5]) {
-      await expect(build({ entriesDir: entries, outDir: out, cacheDir: cache, jobs, log: () => {} })).rejects.toThrow("positive integer");
+      await expect(build({ entriesDir: entries, outDir: out, cacheDir: cache, jobs, log: () => {} })).rejects.toThrow(
+        "positive integer",
+      );
     }
   });
 
   test("a broken build.json means stale, not a crash", async () => {
     const calls: string[] = [];
-    const opts = { entriesDir: entries, outDir: out, cacheDir: cache, generators: { formcad: fakeGenerator(calls) }, convert: fakeConvert, log: () => {} };
+    const opts = {
+      entriesDir: entries,
+      outDir: out,
+      cacheDir: cache,
+      generators: { formcad: fakeGenerator(calls) },
+      convert: fakeConvert,
+      log: () => {},
+    };
     await build(opts);
     const stamp = join(cache, "alpha", "build.json");
     const hash = JSON.parse(readFileSync(stamp, "utf8")).hash;
     expect(hasOutputs(join(cache, "alpha"), hash)).toBe(true);
-    for (const broken of ["{not json", "{}", JSON.stringify({ hash, files: [] }), JSON.stringify({ hash, files: ["gone.webp"] })]) {
+    for (const broken of [
+      "{not json",
+      "{}",
+      JSON.stringify({ hash, files: [] }),
+      JSON.stringify({ hash, files: ["gone.webp"] }),
+    ]) {
       writeFileSync(stamp, broken);
       expect(hasOutputs(join(cache, "alpha"), hash)).toBe(false);
     }
@@ -225,7 +275,9 @@ describe("build", () => {
   test("an unknown generator is an error", async () => {
     addEntry("odd");
     writeFileSync(join(entries, "odd", "entry.md"), serializeEntry({ ...meta, generator: "openscad@2021.01" }, "x"));
-    await expect(build({ entriesDir: entries, outDir: out, cacheDir: cache, log: () => {} })).rejects.toThrow('unknown generator "openscad"');
+    await expect(build({ entriesDir: entries, outDir: out, cacheDir: cache, log: () => {} })).rejects.toThrow(
+      'unknown generator "openscad"',
+    );
     rmSync(join(entries, "odd"), { recursive: true });
   });
 

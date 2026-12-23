@@ -22,7 +22,9 @@ export interface Selection {
 }
 
 const byQuality = (a: Selectable, b: Selectable) =>
-  Number(b.featured ?? false) - Number(a.featured ?? false) || (b.score ?? -1) - (a.score ?? -1) || a.slug.localeCompare(b.slug);
+  Number(b.featured ?? false) - Number(a.featured ?? false) ||
+  (b.score ?? -1) - (a.score ?? -1) ||
+  a.slug.localeCompare(b.slug);
 
 export function selectDefaults(items: Selectable[], count = DEFAULT_COUNT): Map<string, Selection> {
   const groups = new Map<string, Selectable[]>();
@@ -44,14 +46,25 @@ export function selectDefaults(items: Selectable[], count = DEFAULT_COUNT): Map<
   }
   const reasons = new Map<Selectable, string>([
     ...featured.map((i) => [i, "featured"] as const),
-    ...bests.map((i) => [i, (groups.get(i.group ? `g:${i.group}` : `s:${i.slug}`)?.length ?? 1) > 1 ? "best of its group" : "only one of its kind"] as const),
+    ...bests.map(
+      (i) =>
+        [
+          i,
+          (groups.get(i.group ? `g:${i.group}` : `s:${i.slug}`)?.length ?? 1) > 1
+            ? "best of its group"
+            : "only one of its kind",
+        ] as const,
+    ),
     ...variants.map(({ item, of }) => [item, `variant of ${of.slug}`] as const),
   ]);
   const order = [...featured.sort(byQuality), ...bests.sort(byQuality), ...variants.map((v) => v.item).sort(byQuality)];
   const result = new Map<string, Selection>();
   for (const [i, item] of order.entries()) {
     const reason = reasons.get(item)!;
-    result.set(item.slug, i < count ? { default: true, reason } : { default: false, reason: `${reason}; beyond the first ${count}` });
+    result.set(
+      item.slug,
+      i < count ? { default: true, reason } : { default: false, reason: `${reason}; beyond the first ${count}` },
+    );
   }
   return result;
 }

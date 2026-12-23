@@ -5,7 +5,17 @@
  *   bun run build [--entries entries] [--out site] [--cache .cache/build] [--tools .cache/tools] [--jobs 3]
  */
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { availableParallelism } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -28,11 +38,7 @@ interface Stamp {
 }
 
 export function entryHash(source: Uint8Array | string, generator: string, buildVersion = BUILD_VERSION): string {
-  return createHash("sha256")
-    .update(`${generator}\0${buildVersion}\0`)
-    .update(source)
-    .digest("hex")
-    .slice(0, 16);
+  return createHash("sha256").update(`${generator}\0${buildVersion}\0`).update(source).digest("hex").slice(0, 16);
 }
 
 export interface BuildOptions {
@@ -59,7 +65,8 @@ export interface EntryResult {
 function generatorFor(entry: Entry, generators: Record<string, Generator>): { gen: Generator; version: string } {
   const { tool, version } = splitGenerator(entry.meta.generator);
   const gen = generators[tool];
-  if (!gen) throw new Error(`${entry.slug}: unknown generator "${tool}" (known: ${Object.keys(generators).join(", ")})`);
+  if (!gen)
+    throw new Error(`${entry.slug}: unknown generator "${tool}" (known: ${Object.keys(generators).join(", ")})`);
   return { gen, version };
 }
 
@@ -98,7 +105,12 @@ export function hasOutputs(dir: string, hash: string): boolean {
 }
 
 /** Builds one entry into `<cacheDir>/<slug>/` (via a temp dir, so a failed build leaves no half state). */
-async function buildEntry(p: Planned, cacheDir: string, toolsDir: string, convert: (dir: string) => Promise<void>): Promise<number> {
+async function buildEntry(
+  p: Planned,
+  cacheDir: string,
+  toolsDir: string,
+  convert: (dir: string) => Promise<void>,
+): Promise<number> {
   const dir = join(cacheDir, p.entry.slug);
   const tmp = `${dir}.tmp`;
   rmSync(tmp, { recursive: true, force: true });
@@ -135,7 +147,12 @@ async function pool<T, R>(items: T[], jobs: number, fn: (item: T) => Promise<R>)
 }
 
 /** Copies an entry's cached outputs and source into the site and describes them. */
-function prepareSiteEntry({ entry, gen, hash }: Planned, selection: Selection, cacheDir: string, outDir: string): { site: SiteEntry; dest: string } {
+function prepareSiteEntry(
+  { entry, gen, hash }: Planned,
+  selection: Selection,
+  cacheDir: string,
+  outDir: string,
+): { site: SiteEntry; dest: string } {
   if (!hasOutputs(join(cacheDir, entry.slug), hash)) throw new Error(`${entry.slug}: no built outputs to publish`);
   const rel = `entries/${entry.slug}`;
   const dest = join(outDir, rel);
@@ -174,7 +191,8 @@ export async function build(options: BuildOptions): Promise<EntryResult[]> {
 
   // Drop cached outputs of entries that are gone.
   const slugs = new Set(entries.map((e) => e.slug));
-  for (const name of readdirSync(cacheDir)) if (!slugs.has(name)) rmSync(join(cacheDir, name), { recursive: true, force: true });
+  for (const name of readdirSync(cacheDir))
+    if (!slugs.has(name)) rmSync(join(cacheDir, name), { recursive: true, force: true });
 
   // Install each generator version once before the parallel builds (concurrent installs race).
   const toPrepare = new Map(planned.filter((p) => !p.fresh).map((p) => [p.entry.meta.generator, p]));
@@ -183,7 +201,8 @@ export async function build(options: BuildOptions): Promise<EntryResult[]> {
   // Generators install into <toolsDir>/<tool>@<version>: drop versions no entry uses any more.
   if (existsSync(toolsDir)) {
     const used = new Set(entries.map((e) => e.meta.generator));
-    for (const name of readdirSync(toolsDir)) if (!used.has(name)) rmSync(join(toolsDir, name), { recursive: true, force: true });
+    for (const name of readdirSync(toolsDir))
+      if (!used.has(name)) rmSync(join(toolsDir, name), { recursive: true, force: true });
   }
 
   const results = await pool(planned, jobs, async (p): Promise<EntryResult> => {
@@ -203,7 +222,8 @@ export async function build(options: BuildOptions): Promise<EntryResult[]> {
     }
   });
   const failed = results.filter((r) => r.error);
-  if (failed.length) throw new Error(`${failed.length} of ${entries.length} entries failed: ${failed.map((r) => r.slug).join(", ")}`);
+  if (failed.length)
+    throw new Error(`${failed.length} of ${entries.length} entries failed: ${failed.map((r) => r.slug).join(", ")}`);
 
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
@@ -247,7 +267,9 @@ if (import.meta.main) {
     });
     const built = results.filter((r) => !r.cached).length;
     const secs = ((performance.now() - started) / 1000).toFixed(1);
-    console.log(`${results.length} entries: ${built} built, ${results.length - built} cached; site in ${values.out}/ (${secs} s)`);
+    console.log(
+      `${results.length} entries: ${built} built, ${results.length - built} cached; site in ${values.out}/ (${secs} s)`,
+    );
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

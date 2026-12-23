@@ -38,8 +38,10 @@ export function isSafeUrl(url: string): boolean {
   const decoded = url
     .replace(/&#x([0-9a-f]+);?/gi, (_, h: string) => String.fromCodePoint(Number.parseInt(h, 16)))
     .replace(/&#(\d+);?/g, (_, d: string) => String.fromCodePoint(Number(d)))
-    .replace(/&(amp|quot|lt|gt|apos|colon|tab|newline);/gi, (_, n: string) =>
-      ({ amp: "&", quot: '"', lt: "<", gt: ">", apos: "'", colon: ":", tab: "", newline: "" })[n.toLowerCase()] ?? "",
+    .replace(
+      /&(amp|quot|lt|gt|apos|colon|tab|newline);/gi,
+      (_, n: string) =>
+        ({ amp: "&", quot: '"', lt: "<", gt: ">", apos: "'", colon: ":", tab: "", newline: "" })[n.toLowerCase()] ?? "",
     )
     // eslint-disable-next-line no-control-regex -- control characters can hide a scheme
     .replace(/[\u0000-\u0020\u007f-\u009f]/g, "");
@@ -53,7 +55,9 @@ export function isSafeUrl(url: string): boolean {
  */
 export function markdown(text: string): string {
   const html = Bun.markdown.html(text, { noHtmlBlocks: true, noHtmlSpans: true });
-  return html.replace(/\b(href|src)="([^"]*)"/g, (all, attr: string, url: string) => (isSafeUrl(url) ? all : `${attr}="#"`));
+  return html.replace(/\b(href|src)="([^"]*)"/g, (all, attr: string, url: string) =>
+    isSafeUrl(url) ? all : `${attr}="#"`,
+  );
 }
 
 export function formatBytes(bytes: number): string {
@@ -197,7 +201,9 @@ const searchText = (e: Entry) =>
 const tagList = (tags: string[], root: string, link: boolean) =>
   tags.length
     ? `<ul class="tags">${tags
-        .map((t) => (link ? `<li><a href="${esc(root)}?q=${encodeURIComponent(t)}">#${esc(t)}</a></li>` : `<li>#${esc(t)}</li>`))
+        .map((t) =>
+          link ? `<li><a href="${esc(root)}?q=${encodeURIComponent(t)}">#${esc(t)}</a></li>` : `<li>#${esc(t)}</li>`,
+        )
         .join("")}</ul>`
     : "";
 
@@ -221,7 +227,10 @@ interface ModelStat {
 }
 
 function computeModelStats(entries: SiteEntry[]): ModelStat[] {
-  const map = new Map<string, { label: string; scores: number[]; wins: number; passed: number; total: number; count: number }>();
+  const map = new Map<
+    string,
+    { label: string; scores: number[]; wins: number; passed: number; total: number; count: number }
+  >();
   for (const { entry } of entries) {
     if (!entry.meta.source) continue;
     const key = modelKey(entry);
@@ -253,7 +262,10 @@ function evalOverviewHtml(entries: SiteEntry[]): string {
   if (!models.length) return "";
   const cards = models
     .map((m) => {
-      const bar = m.meanScore !== null ? `<div class="score-track"><div class="score-fill tone-${scoreTone(m.meanScore)}" style="width:${m.meanScore}%"></div></div>` : "";
+      const bar =
+        m.meanScore !== null
+          ? `<div class="score-track"><div class="score-fill tone-${scoreTone(m.meanScore)}" style="width:${m.meanScore}%"></div></div>`
+          : "";
       const meanText = m.meanScore !== null ? `${m.meanScore}` : "—";
       const winsText = m.wins > 0 ? `<span class="model-win">#1 ×${m.wins}</span>` : "";
       return `<button type="button" class="model-card" data-model-pick="${esc(m.key)}" aria-pressed="false">
@@ -284,7 +296,9 @@ export function indexHtml(entries: SiteEntry[]): string {
   const ordered = galleryOrder(entries);
   const total = ordered.length;
   const byDefault = ordered.filter((e) => e.selection.default).length;
-  const tasks = [...new Set(ordered.map((e) => e.entry.meta.source?.task).filter((t): t is string => Boolean(t)))].sort();
+  const tasks = [
+    ...new Set(ordered.map((e) => e.entry.meta.source?.task).filter((t): t is string => Boolean(t))),
+  ].sort();
   const experiments = new Set(ordered.map((e) => e.entry.meta.source?.experiment).filter(Boolean)).size;
   const modelsCount = computeModelStats(ordered).length;
 
@@ -363,7 +377,10 @@ ${tagList(m.tags, "", false)}
       const thumb = files.thumbnail
         ? `<img class="tbl-thumb" src="${esc(files.thumbnail.path)}" width="72" height="54" loading="lazy" alt=""${files.turntable ? ` data-anim="${esc(files.turntable.path)}"` : ""}>`
         : `<div class="tbl-thumb noimg"></div>`;
-      const reason = selection.default && !selection.reason.startsWith("variant of") ? "" : `<div class="tbl-reason">${esc(selection.reason)}</div>`;
+      const reason =
+        selection.default && !selection.reason.startsWith("variant of")
+          ? ""
+          : `<div class="tbl-reason">${esc(selection.reason)}</div>`;
       const dlLinks = (["step", "3mf", "glb"] as const)
         .filter((k) => files[k])
         .map((k) => `<a class="dl-chip" href="${esc(files[k]!.path)}" download>${esc(k.toUpperCase())}</a>`)
@@ -614,7 +631,10 @@ function provenance(entry: Entry, generatorHomepage: string): string {
   ];
   if (m.source) {
     const s = m.source;
-    rows.push(["Eval run", `<code>${esc([s.experiment, s.task, s.server, s.variant, s.repeat].filter((x) => x !== undefined).join(" / "))}</code>`]);
+    rows.push([
+      "Eval run",
+      `<code>${esc([s.experiment, s.task, s.server, s.variant, s.repeat].filter((x) => x !== undefined).join(" / "))}</code>`,
+    ]);
     if (s.agent) rows.push(["Agent", esc(s.agent)]);
   }
   if (m.judge) {
@@ -634,7 +654,9 @@ function peersSection(entry: Entry, peers: SiteEntry[]): string {
   if (!others.length) return "";
   const items = galleryOrder(others)
     .map(({ entry: p, files }) => {
-      const thumb = files.thumbnail ? `<img src="../../${esc(files.thumbnail.path)}" width="80" height="60" loading="lazy" alt="">` : "";
+      const thumb = files.thumbnail
+        ? `<img src="../../${esc(files.thumbnail.path)}" width="80" height="60" loading="lazy" alt="">`
+        : "";
       const score = p.meta.judge?.score;
       const rank = p.meta.judge?.rank && p.meta.judge?.of ? `#${p.meta.judge.rank}/${p.meta.judge.of}` : "";
       return `<a class="peer-card" href="../${esc(p.slug)}/">

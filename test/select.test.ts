@@ -15,7 +15,14 @@ test("up to the count: featured, then the best of each group, then the variants;
   ];
   expect(pick(items)).toEqual({ "hinge-a": true, "hinge-b": true, gear: true, lone: true, unjudged: true, fav: true });
   // With room for 4: fav (featured), then the group bests by score: hinge-a, lone, gear
-  expect(pick(items, 4)).toEqual({ fav: true, "hinge-a": true, lone: true, gear: true, unjudged: false, "hinge-b": false });
+  expect(pick(items, 4)).toEqual({
+    fav: true,
+    "hinge-a": true,
+    lone: true,
+    gear: true,
+    unjudged: false,
+    "hinge-b": false,
+  });
 });
 
 test("a variant only comes after every group's best", () => {

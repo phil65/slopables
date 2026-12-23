@@ -96,7 +96,13 @@ export function judgeFor(experimentDir: string, task: string, key: string): Judg
       if (run.key === key && reason) reasons.push(reason);
     }
   }
-  return { score: sigmoidScore(s.score), logit: s.score, rank: s.rank, of: Object.keys(j.scores ?? {}).length, reasons };
+  return {
+    score: sigmoidScore(s.score),
+    logit: s.score,
+    rank: s.rank,
+    of: Object.keys(j.scores ?? {}).length,
+    reasons,
+  };
 }
 
 interface Digest {
@@ -191,7 +197,8 @@ interface RecipeShape {
 export function structureTokens(recipe: RecipeShape): Set<string> {
   const tokens = new Set<string>();
   for (const name of Object.keys(recipe.components ?? {})) tokens.add(`c:${stem(name.toLowerCase())}`);
-  for (const name of Object.keys(recipe.params ?? {})) for (const w of words(name)) if (w.length > 2) tokens.add(`p:${stem(w)}`);
+  for (const name of Object.keys(recipe.params ?? {}))
+    for (const w of words(name)) if (w.length > 2) tokens.add(`p:${stem(w)}`);
   return tokens;
 }
 
@@ -222,7 +229,12 @@ export function similarity(a: Shape, b: Shape): number {
 export const GROUP_THRESHOLD = 0.5;
 
 /** Groups items whose similarity reaches the threshold (single linkage); groups and members best first. */
-export function group<T>(items: T[], shape: (t: T) => Shape, score: (t: T) => number, threshold = GROUP_THRESHOLD): T[][] {
+export function group<T>(
+  items: T[],
+  shape: (t: T) => Shape,
+  score: (t: T) => number,
+  threshold = GROUP_THRESHOLD,
+): T[][] {
   const shapes = items.map(shape);
   const parent = items.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
@@ -266,7 +278,8 @@ const BOLD_LEAD_COLON = /^\*\*([^*]+)\*\*[^.]*:\s*$/;
 /** Sections of the final reply that describe the object (the rest is params, checks, complaints). */
 const KEEP = /^(what it is|what i built|parts|motion|how it works|mechanism)\b/i;
 /** Lead sentences about the build, not the object. */
-const STATUS = /\b(build|warnings?|param ?check|paramCheck|modelId|expects?|checks?|variants?|sweep|compared|tested|tried)\b/i;
+const STATUS =
+  /\b(build|warnings?|param ?check|paramCheck|modelId|expects?|checks?|variants?|sweep|compared|tested|tried)\b/i;
 
 function sections(text: string): { heading: string; body: string }[] {
   const out: { heading: string; lines: string[] }[] = [{ heading: "", lines: [] }];
@@ -285,7 +298,10 @@ export function describeFromReply(reply: string): string {
   const sentences = firstParagraph.split(/(?<=[.!?])\s+/).filter((s, i) => i === 0 || !STATUS.test(s));
   const leadText = sentences
     .join(" ")
-    .replace(/^I(?:'ve| have)? (?:built|designed|made|created) (a|an|the) /, (_, article: string) => `${article[0]!.toUpperCase()}${article.slice(1)} `)
+    .replace(
+      /^I(?:'ve| have)? (?:built|designed|made|created) (a|an|the) /,
+      (_, article: string) => `${article[0]!.toUpperCase()}${article.slice(1)} `,
+    )
     .replace(/\s*\((?:`?modelId:?[^)]*)\)/g, "")
     .replace(/\s+as (?:the )?model `[^`]+`/g, "")
     .trim();

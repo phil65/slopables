@@ -90,7 +90,19 @@ export const formcad: Generator = {
     // default model.
     const outputs = RAW_OUTPUTS.flatMap((name) => ["-o", join(outDir, name)]);
     await run(
-      [process.execPath, cli, "build", sourcePath, "--no-param-check", "--no-trace", ...outputs, "--view", "iso", "--layout", "single"],
+      [
+        process.execPath,
+        cli,
+        "build",
+        sourcePath,
+        "--no-param-check",
+        "--no-trace",
+        ...outputs,
+        "--view",
+        "iso",
+        "--layout",
+        "single",
+      ],
       outDir,
     );
   },

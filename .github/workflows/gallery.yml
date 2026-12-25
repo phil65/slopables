@@ -38,14 +38,15 @@ jobs:
           restore-keys: |
             gallery-${{ hashFiles('entries/**', 'src/**', 'bun.lock') }}-
             gallery-
-      - run: bun run build
+      - id: build
+        run: bun run build
       - uses: actions/cache/save@v6.1.0
         if: ${{ !cancelled() && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' }}
         with:
           path: |
             .cache/build
             .cache/tools
-          key: gallery-${{ hashFiles('entries/**', 'src/**', 'bun.lock') }}${{ failure() && format('-{0}-{1}', github.run_id, github.run_attempt) || '' }}
+          key: gallery-${{ hashFiles('entries/**', 'src/**', 'bun.lock') }}${{ steps.build.outcome == 'failure' && format('-{0}-{1}', github.run_id, github.run_attempt) || '' }}
       - uses: actions/upload-pages-artifact@v5.0.0
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

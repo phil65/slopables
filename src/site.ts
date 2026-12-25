@@ -683,8 +683,11 @@ export function entryHtml(site: SiteEntry, peers: SiteEntry[] = []): string {
   const rankText = m.judge?.rank && m.judge?.of ? `#${m.judge.rank} of ${m.judge.of}` : "—";
   const task = m.source?.task ?? "";
 
+  const poster = files.still
+    ? `<img slot="poster" class="still" src="${esc(name("still"))}" alt="${esc(m.name)}">`
+    : "";
   const viewer = files.glb
-    ? `<model-viewer id="cad-mv" src="${esc(name("glb"))}"${files.still ? ` poster="${esc(name("still"))}"` : ""} alt="${esc(m.name)}" camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="1200" rotation-per-second="18deg" shadow-intensity="0.65" exposure="1.05"></model-viewer>`
+    ? `<model-viewer id="cad-mv" src="${esc(name("glb"))}" alt="${esc(m.name)}" camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="1200" rotation-per-second="18deg" shadow-intensity="0.65" exposure="1.05">${poster}</model-viewer>`
     : files.still
       ? `<img class="still" src="${esc(name("still"))}" alt="${esc(m.name)}">`
       : "";
@@ -849,6 +852,7 @@ export const STYLE = `:root {
   --line: rgba(15, 23, 42, 0.09);
   --line-strong: rgba(15, 23, 42, 0.17);
   --accent: #0f766e;
+  --on-accent: #ffffff;
   --accent-soft: rgba(15, 118, 110, 0.11);
   --indigo: #4f46e5;
   --indigo-soft: rgba(79, 70, 229, 0.11);
@@ -872,6 +876,7 @@ export const STYLE = `:root {
   --line: rgba(226, 232, 240, 0.09);
   --line-strong: rgba(226, 232, 240, 0.18);
   --accent: #2dd4bf;
+  --on-accent: #0a0d12;
   --accent-soft: rgba(45, 212, 191, 0.16);
   --indigo: #818cf8;
   --indigo-soft: rgba(129, 140, 248, 0.16);
@@ -1029,13 +1034,14 @@ button, input, select { font: inherit; color: inherit; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.48rem 0.88rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-size: 0.86rem; font-weight: 600; cursor: pointer; }
 .btn:hover { border-color: var(--line-strong); text-decoration: none; }
-.btn-primary { background: var(--accent); border-color: transparent; color: #fff; }
-.btn-primary:hover { filter: brightness(0.92); color: #fff; }
+.btn-primary { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.btn-primary:hover { filter: brightness(0.92); color: var(--on-accent); }
 
 .viewer-shell { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-sm); margin-bottom: 1.15rem; }
-.viewer-stage { width: 100%; aspect-ratio: 16 / 10; max-height: 540px; background: radial-gradient(circle at 50% 38%, #ffffff, #eef2f6); display: grid; place-items: center; }
+.viewer-stage { width: 100%; aspect-ratio: 16 / 10; max-height: 540px; background: radial-gradient(circle at 50% 38%, #ffffff, #eef2f6); display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; }
 [data-theme="dark"] .viewer-stage { background: radial-gradient(circle at 50% 38%, #1f2637, #111622); }
-.viewer-stage model-viewer { width: 100%; height: 100%; --poster-color: transparent; }
+.viewer-stage model-viewer { width: 100%; height: 100%; min-height: 0; --poster-color: transparent; }
+.viewer-stage model-viewer[hidden] { display: none; }
 .viewer-stage .still { width: 100%; height: 100%; object-fit: contain; padding: 1.25rem; }
 .viewer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; padding: 0.7rem 1rem; border-top: 1px solid var(--line); }
 .viewer-ctrls { display: flex; flex-wrap: wrap; gap: 0.35rem; }
@@ -1091,12 +1097,16 @@ table.params { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
 .site-footer a { color: var(--fg-2); }
 
 @media (max-width: 900px) {
-  .entry { grid-template-columns: 1fr; }
+  .entry { grid-template-columns: minmax(0, 1fr); }
   .entry-side { position: static; }
 }
 @media (max-width: 680px) {
-  .wrap { padding: 0 1rem; }
+  .wrap { padding-inline: 1rem; }
+  .topbar-inner { gap: 0.5rem; }
   .brand-sub { display: none; }
+  .nav-actions { gap: 0.25rem; }
+  .nav-link { padding: 0.32rem 0.45rem; font-size: 0.82rem; }
+  .icon-btn { padding: 0.3rem 0.5rem; font-size: 0.8rem; }
   .toolbar-right { justify-content: stretch; }
   #filter { max-width: none; }
 }

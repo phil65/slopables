@@ -205,7 +205,8 @@ export function formatCandidates(
   const groups = group(candidates, runShape, score);
   groups.forEach((members, i) => {
     const label = members.length > 1 ? ` (${members.length} alike: keep the best)` : "";
-    const key = groupKeys.get(members[0]!);
+    // Only runs that are not in the library yet have a key; the best one often is.
+    const key = members.map((m) => groupKeys.get(m)).find(Boolean);
     lines.push("", `${i + 1}. ${defaultKind(members[0]!.name)}${label}${key ? `  [group: ${key}]` : ""}`);
     for (const run of members) {
       const rank = run.judge?.rank !== undefined ? ` #${run.judge.rank}/${run.judge.of}` : "";

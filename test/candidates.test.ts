@@ -198,6 +198,13 @@ describe("runs", () => {
     expect(other).not.toContain("[in library");
   });
 
+  test("the listing shows the group also when its best run is in the library", () => {
+    const runs = findRunDirs([join(tmp, "exp")]).map(readRun);
+    const inLibrary = new Map([["exp/machine/0.34.1/sonnet/1", "crank-slider-press"]]);
+    const added = new Map([[runs.find((r) => isCandidate(r) && r.variant === "haiku")!, "crank-sliders"]]);
+    expect(formatCandidates(runs, inLibrary, tmp, added)).toContain("keep the best)  [group: crank-sliders]");
+  });
+
   test("a judge without rank prints no rank", () => {
     const run = readRun(good);
     run.judge = { ...run.judge!, rank: undefined };

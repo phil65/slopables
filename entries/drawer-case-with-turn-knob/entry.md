@@ -22,7 +22,7 @@ checks:
   total: 16
 ---
 
-A drawer case with a turn knob: a 70 × 44 × 30 mm open-top case, a drawer that runs in a slot in its front wall, and a knob on the drawer front that turns on a shaft in a clearance hole. The STEP export is at `/tmp/mcp-eval-eCSyYM/drawer-case.step`.
+A drawer case with a turn knob: a 70 × 44 × 30 mm open-top case, a drawer that runs in a slot in its front wall, and a knob on the drawer front that turns on a shaft in a clearance hole.
 
 **Parts (four bodies, three outputs)**
 

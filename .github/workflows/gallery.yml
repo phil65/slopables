@@ -27,15 +27,26 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       # Built outputs per entry, keyed by a hash inside the build: only changed entries rebuild.
-      # The key changes with any input, so each run saves its state; restore takes the newest.
-      - uses: actions/cache@v6.1.0
+      # Restore before the build and save afterwards even on failure so finished entries aren't lost.
+      - id: cache
+        uses: actions/cache/restore@v6.1.0
         with:
           path: |
             .cache/build
             .cache/tools
           key: gallery-${{ hashFiles('entries/**', 'src/**', 'bun.lock') }}
-          restore-keys: gallery-
-      - run: bun run build
+          restore-keys: |
+            gallery-${{ hashFiles('entries/**', 'src/**', 'bun.lock') }}-
+            gallery-
+      - id: build
+        run: bun run build
+      - uses: actions/cache/save@v6.1.0
+        if: ${{ !cancelled() && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            .cache/build
+            .cache/tools
+          key: gallery-${{ hashFiles('entries/**', 'src/**', 'bun.lock') }}${{ steps.build.outcome == 'failure' && format('-{0}-{1}', github.run_id, github.run_attempt) || '' }}
       - uses: actions/upload-pages-artifact@v5.0.0
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

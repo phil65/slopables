@@ -94,7 +94,7 @@ bun run lint
 bun run fmt
 ```
 
-Needs Bun and `ffmpeg` with libwebp. Generators install the pinned version once into
+Needs Bun 1.5 or newer and `ffmpeg` with libwebp. Generators install the pinned version once into
 `.cache/tools/<tool>@<version>/` (formcad: `bun add formcad@<version>`, then its CLI runs with
 `bun`); versions no entry uses any more are removed. Per entry the build:
 

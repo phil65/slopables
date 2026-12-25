@@ -4,6 +4,7 @@
   "description": "A curated library of parametric CAD objects with a static gallery",
   "license": "MIT",
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/phil65/slopables.git"

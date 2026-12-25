@@ -504,6 +504,10 @@ describe("entry viewer and styles", () => {
     expect(STYLE).toMatch(
       /@media\s*\(max-width:\s*900px\)\s*\{[^}]*\.entry\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/,
     );
+    // The top bar fits on the narrowest phones (#3)
+    expect(STYLE).toMatch(
+      /@media\s*\(max-width:\s*350px\)\s*\{\s*\.nav-link\[href\$="index\.json"\]\s*\{\s*display:\s*none;/,
+    );
     // Mobile .wrap keeps top/bottom padding of .hero/.main-index/.detail-main (#6)
     expect(STYLE).toMatch(/@media\s*\(max-width:\s*680px\)\s*\{[^}]*\.wrap\s*\{\s*padding-inline:\s*1rem;\s*\}/);
     // Wide tables and code blocks of a description scroll on their own

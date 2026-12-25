@@ -1132,4 +1132,8 @@ table.params { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
   .toolbar-right { justify-content: stretch; }
   #filter { max-width: none; }
 }
+/* No room for both links; the footer has this one, too. */
+@media (max-width: 350px) {
+  .nav-link[href$="index.json"] { display: none; }
+}
 `;

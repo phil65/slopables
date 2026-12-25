@@ -22,7 +22,7 @@ checks:
   total: 16
 ---
 
-A parametric **planetary gearbox** with real involute gears. It's exported to `/tmp/mcp-eval-5KAFTq/planetary-gearbox.step`.
+A parametric **planetary gearbox** with real involute gears.
 
 Six parts at the default values, seven with four planets. All are built where they sit when assembled:
 

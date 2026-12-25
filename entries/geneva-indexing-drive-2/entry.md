@@ -22,7 +22,7 @@ checks:
   total: 37
 ---
 
-A **Geneva indexing drive**, an intermittent mechanism: one turn of the hand crank advances the slotted wheel by exactly one slot and then locks it still. I exported it to `geneva_drive.step` and `geneva_drive.png` in the working directory.
+A **Geneva indexing drive**, an intermittent mechanism: one turn of the hand crank advances the slotted wheel by exactly one slot and then locks it still.
 
 - **Frame:** base plate and bridge plate, both built from one `frame` component. The bridge has viewing windows. Four hex standoffs and four 608 bearings (`part`) sit in bearing seats.
 - **Drive:** the drive shaft, the drive crank with its pin, a locking disc with a relief cut, and a hand crank with a revolved knob.

@@ -6,7 +6,7 @@ import { build, entryHash, hasOutputs } from "../src/build.ts";
 import { type EntryMeta, loadEntries, parseFrontmatter, serializeEntry, slugify, toMeta } from "../src/entry.ts";
 import { formcad, type Generator, run } from "../src/generators.ts";
 import { SITE_FILES } from "../src/media.ts";
-import { esc, indexHtml, indexJson, isSafeUrl, markdown, summary } from "../src/site.ts";
+import { entryHtml, esc, indexHtml, indexJson, isSafeUrl, markdown, STYLE, summary } from "../src/site.ts";
 import { readZip, recompressZip, writeZip } from "../src/zip.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "slopables-site-"));
@@ -308,5 +308,38 @@ describe("zip", () => {
     expect(entries.map((e) => e.name)).toEqual(["[Content_Types].xml", "3D/3dmodel.model"]);
     expect(new TextDecoder().decode(entries[1]!.data)).toBe(text);
     expect(again.length).toBeLessThan(text.length / 10);
+  });
+});
+
+describe("entry viewer and styles", () => {
+  test("model-viewer renders a slotted poster image fallback when still exists", () => {
+    const html = entryHtml({
+      entry: { slug: "box", dir: "", meta, description: "A box." },
+      params: [],
+      generatorHomepage: "",
+      files: {
+        glb: { path: "entries/box/model.glb", bytes: 100 },
+        still: { path: "entries/box/still.webp", bytes: 50 },
+        turntable: { path: "entries/box/turntable.webp", bytes: 80 },
+      },
+      selection: { default: true, reason: "only one of its kind" },
+    });
+    expect(html).toContain('<img slot="poster" class="still" src="still.webp"');
+    expect(html).not.toContain('poster="still.webp"');
+  });
+
+  test("CSS fixes viewer sizing, mobile layout, spacing, and dark-mode primary button contrast", () => {
+    // Turntable / viewer stage (#2)
+    expect(STYLE).toMatch(/\.viewer-stage\s*\{[^}]*grid-template-rows:\s*minmax\(0,\s*1fr\)/);
+    expect(STYLE).toMatch(/\.viewer-stage model-viewer\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+    // Mobile entry column doesn't overflow horizontally (#3)
+    expect(STYLE).toMatch(
+      /@media\s*\(max-width:\s*900px\)\s*\{[^}]*\.entry\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/,
+    );
+    // Mobile .wrap keeps top/bottom padding of .hero/.main-index/.detail-main (#6)
+    expect(STYLE).toMatch(/@media\s*\(max-width:\s*680px\)\s*\{[^}]*\.wrap\s*\{\s*padding-inline:\s*1rem;\s*\}/);
+    // Dark-mode primary button uses --on-accent (#7)
+    expect(STYLE).toMatch(/\[data-theme="dark"\][^}]*--on-accent:\s*#0a0d12;/);
+    expect(STYLE).toMatch(/\.btn-primary\s*\{[^}]*color:\s*var\(--on-accent\);/);
   });
 });

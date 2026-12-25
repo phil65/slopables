@@ -45,6 +45,9 @@ checks: { passed: 36, total: 36 }
 A hand-cranked Geneva drive that feeds a crank-slider. ...
 ```
 
+`featured` and `hidden` take `true` or `false` (YAML reads `yes` as text) and `tags` a list; anything
+else stops the build.
+
 Everything else (images, models, pages) is built in CI and published to GitHub Pages.
 
 ## Adding entries

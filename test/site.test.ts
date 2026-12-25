@@ -50,6 +50,20 @@ describe("entry files", () => {
     expect(() => toMeta({ name: "n", generator: "formcad" }, "x")).toThrow("<tool>@<version>");
   });
 
+  test("featured, hidden and tags of the wrong type are errors, not ignored", () => {
+    const read = (line: string) =>
+      toMeta(parseFrontmatter(`---\nname: n\ngenerator: formcad@1\n${line}\n---\n`).data, "x");
+    for (const key of ["featured", "hidden"]) {
+      for (const value of ["yes", "on", '"true"', "1", "no"])
+        expect(() => read(`${key}: ${value}`)).toThrow(`x: ${key} must be true or false`);
+      expect(read(`${key}: true`)).toMatchObject({ [key]: true });
+      for (const value of ["false", ""]) expect(read(`${key}: ${value}`)).not.toHaveProperty(key);
+    }
+    expect(() => read("tags: mechanism, geneva")).toThrow("x: tags must be a list");
+    expect(read("tags: [mechanism, 3]").tags).toEqual(["mechanism", "3"]);
+    expect(read("tags:").tags).toEqual([]);
+  });
+
   test("slugify", () => {
     expect(slugify("OHV engine: gear-driven cam, pushrod & valve")).toBe("ohv-engine-gear-driven-cam-pushrod-valve");
     expect(slugify("Zahnräder")).toBe("zahnrader");

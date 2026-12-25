@@ -136,6 +136,12 @@ describe("description from the final reply", () => {
       "I built an engine (`modelId: engine`). The last build has no warnings.\n\n## What it is\nA piston.\n\n## Motion\nIt turns.\n\n## How I checked it\nChecks.";
     expect(describeFromReply(reply)).toBe("An engine.\n\nA piston.\n\n**Motion**\n\nIt turns.");
   });
+
+  test("drops sentences mentioning exported or rendered files", () => {
+    const reply =
+      "I built a planetary gearbox. It's exported to `/tmp/mcp-eval-X/gearbox.step`. Section view: `gearbox.png`. The build has no warnings.";
+    expect(describeFromReply(reply)).toBe("A planetary gearbox.");
+  });
 });
 
 describe("runs", () => {
@@ -291,5 +297,108 @@ describe("--add-all", () => {
 
   test("--generator must be tool@version", () => {
     expect(() => addAll([results], { entriesDir, generator: "formcad" })).toThrow("<tool>@<version>");
+  });
+
+  test("deduplicates the same run across multiple input directories", () => {
+    const rootA = join(tmp, "dup-a");
+    const rootB = join(tmp, "dup-b");
+    const writeCopy = (base: string) => {
+      const dir = join(base, "dup-exp", "machine", "0.34.1", "sonnet", "1");
+      mkdirSync(join(dir, "artifacts"), { recursive: true });
+      writeFileSync(
+        join(dir, "digest.json"),
+        JSON.stringify({
+          experiment_id: "dup-exp",
+          task_id: "machine",
+          server_id: "0.34.1",
+          variant_id: "sonnet",
+          repeat: 1,
+          status: "passed",
+          checks: { passed: 3, total: 3 },
+        }),
+      );
+      writeFileSync(join(dir, "artifacts", "recipe.json"), JSON.stringify({ name: "Desk lamp", steps: [] }));
+    };
+    writeCopy(rootA);
+    writeCopy(rootB);
+    const out = join(tmp, "dup-lib");
+    const first = addAll([rootA, rootB], { entriesDir: out });
+    expect(first.map((a) => a.slug)).toEqual(["desk-lamp"]);
+    expect(addAll([rootA, rootB], { entriesDir: out })).toEqual([]);
+  });
+
+  test("ignores stale, superseded, and failed judge batches for re-run entries", () => {
+    const exp = join(tmp, "rerun-exp");
+    const writeRerun = (variant: string, name: string, started_at: string) => {
+      const dir = join(exp, "machine", "0.34.1", variant, "1");
+      mkdirSync(join(dir, "artifacts"), { recursive: true });
+      writeFileSync(
+        join(dir, "digest.json"),
+        JSON.stringify({
+          experiment_id: "rerun-exp",
+          task_id: "machine",
+          server_id: "0.34.1",
+          variant_id: variant,
+          repeat: 1,
+          status: "passed",
+          started_at,
+          checks: { passed: 3, total: 3 },
+        }),
+      );
+      writeFileSync(join(dir, "artifacts", "recipe.json"), JSON.stringify({ name, steps: [] }));
+      return dir;
+    };
+    // sonnet/1 was judged on the 10th as a gearbox, then re-run on the 20th as a desk lamp (not yet re-judged)
+    const sonnetDir = writeRerun("sonnet", "Desk lamp", "2026-12-20T09:00:00Z");
+    // haiku/1 was judged in a superseded batch, a failed batch, and a current batch
+    const haikuDir = writeRerun("haiku", "Plate", "2026-12-10T09:05:00Z");
+    mkdirSync(join(exp, "judgments"), { recursive: true });
+    writeFileSync(
+      join(exp, "judgments", "machine.json"),
+      JSON.stringify({
+        batches: [
+          {
+            id: "b1",
+            status: "ok",
+            superseded: true,
+            runs: {
+              A: { key: "0.34.1/sonnet/1", started_at: "2026-12-10T09:00:00Z" },
+              B: { key: "0.34.1/haiku/1", started_at: "2026-12-10T09:05:00Z" },
+            },
+            reasons: { A: "Superseded gearbox.", B: "Superseded plate." },
+          },
+          {
+            id: "b2",
+            status: "failed",
+            runs: {
+              A: { key: "0.34.1/sonnet/1", started_at: "2026-12-20T09:00:00Z" },
+              B: { key: "0.34.1/haiku/1", started_at: "2026-12-10T09:05:00Z" },
+            },
+            reasons: { A: "Failed batch reason.", B: "Failed plate." },
+          },
+          {
+            id: "b3",
+            status: "ok",
+            runs: {
+              A: { key: "0.34.1/sonnet/1", started_at: "2026-12-10T09:00:00Z" },
+              B: { key: "0.34.1/haiku/1", started_at: "2026-12-10T09:05:00Z" },
+            },
+            reasons: { A: "Old gearbox with involute teeth.", B: "Current plain plate." },
+          },
+        ],
+        scores: {
+          "0.34.1/sonnet/1": { score: 1.2, rank: 1 },
+          "0.34.1/haiku/1": { score: -1.2, rank: 2 },
+        },
+      }),
+    );
+
+    const sonnetRun = readRun(sonnetDir);
+    expect(sonnetRun.judge).toBeUndefined();
+    expect(entryFromRun(sonnetRun).description).toBe("");
+
+    const haikuRun = readRun(haikuDir);
+    expect(haikuRun.judge).toMatchObject({ score: 23, rank: 2, of: 2, reasons: ["Current plain plate."] });
+    expect(entryFromRun(haikuRun).description).toBe("Current plain plate.");
   });
 });

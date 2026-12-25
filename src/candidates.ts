@@ -78,24 +78,38 @@ function readJson<T>(path: string): T | undefined {
 
 interface Judgments {
   scores?: Record<string, { score: number; rank?: number }>;
-  batches?: { runs?: Record<string, { key: string }>; reasons?: Record<string, string> }[];
+  batches?: {
+    status?: string;
+    superseded?: boolean;
+    runs?: Record<string, { key: string; started_at?: string }>;
+    reasons?: Record<string, string>;
+  }[];
 }
 
 const judgmentsCache = new Map<string, Judgments | undefined>();
 
-export function judgeFor(experimentDir: string, task: string, key: string): Judge | undefined {
+export function judgeFor(experimentDir: string, task: string, key: string, startedAt?: string): Judge | undefined {
   const path = join(experimentDir, "judgments", `${task}.json`);
   if (!judgmentsCache.has(path)) judgmentsCache.set(path, readJson<Judgments>(path));
   const j = judgmentsCache.get(path);
   const s = j?.scores?.[key];
   if (!j || !s) return undefined;
+  let sawKey = false;
+  let matchedCurrent = false;
   const reasons: string[] = [];
   for (const batch of j.batches ?? []) {
+    const valid = !batch.superseded && (batch.status === undefined || batch.status === "ok");
     for (const [letter, run] of Object.entries(batch.runs ?? {})) {
+      if (run.key !== key) continue;
+      sawKey = true;
+      if (!valid) continue;
+      if (startedAt !== undefined && run.started_at !== undefined && run.started_at !== startedAt) continue;
+      matchedCurrent = true;
       const reason = batch.reasons?.[letter];
-      if (run.key === key && reason) reasons.push(reason);
+      if (reason) reasons.push(reason);
     }
   }
+  if (sawKey && !matchedCurrent) return undefined;
   return {
     score: sigmoidScore(s.score),
     logit: s.score,
@@ -112,6 +126,7 @@ interface Digest {
   variant_id: string;
   repeat: number;
   status: string;
+  started_at?: string;
   cost_usd?: number;
   checks?: { passed: number; total: number };
   server?: { name?: string; version?: string };
@@ -142,7 +157,7 @@ export function readRun(runDir: string): Run {
     recipePath: recipe ? recipePath : undefined,
     name: recipe?.name?.trim() || `${digest.task_id}/${digest.variant_id}/${digest.repeat}`,
   };
-  run.judge = judgeFor(experimentDir, run.task, runKey(run));
+  run.judge = judgeFor(experimentDir, run.task, runKey(run), digest.started_at);
   return run;
 }
 
@@ -277,9 +292,9 @@ const HEADING = /^(?:#{1,6}\s+(.+?)\s*#*|\*\*([^*]+)\*\*\s*(?:\([^)]*\))?\s*:?)\
 const BOLD_LEAD_COLON = /^\*\*([^*]+)\*\*[^.]*:\s*$/;
 /** Sections of the final reply that describe the object (the rest is params, checks, complaints). */
 const KEEP = /^(what it is|what i built|parts|motion|how it works|mechanism)\b/i;
-/** Lead sentences about the build, not the object. */
+/** Lead sentences about the build or exported files, not the object. */
 const STATUS =
-  /\b(build|warnings?|param ?check|paramCheck|modelId|expects?|checks?|variants?|sweep|compared|tested|tried)\b/i;
+  /\b(build|warnings?|param ?check|paramCheck|modelId|expects?|checks?|variants?|sweep|compared|tested|tried)\b|\.(?:step|stp|3mf|stl|glb|gltf|png|webp|apng|svg)\b/i;
 
 function sections(text: string): { heading: string; body: string }[] {
   const out: { heading: string; lines: string[] }[] = [{ heading: "", lines: [] }];

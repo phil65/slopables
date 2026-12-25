@@ -1022,6 +1022,7 @@ button, input, select { font: inherit; color: inherit; }
 .eval-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .eval-table th, .eval-table td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
 .eval-table th { font-size: 0.73rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: color-mix(in srgb, var(--bg-subtle) 55%, var(--surface)); }
+.eval-table .num, .params .num { text-align: right; }
 .eval-row[hidden] { display: none; }
 .eval-row:hover { background: color-mix(in srgb, var(--bg-subtle) 45%, var(--surface)); }
 .eval-row.weak { opacity: 0.78; }

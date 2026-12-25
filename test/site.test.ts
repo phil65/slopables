@@ -509,6 +509,8 @@ describe("entry viewer and styles", () => {
     // Wide tables and code blocks of a description scroll on their own
     expect(STYLE).toMatch(/\.description table, \.description pre\s*\{[^}]*display:\s*block;[^}]*overflow-x:\s*auto;/);
     expect(STYLE).toMatch(/\.description\s*\{\s*overflow-wrap:\s*break-word;\s*\}/);
+    // Number columns: `.num` alone loses to `.eval-table td` and `.params td`
+    expect(STYLE).toMatch(/\.eval-table \.num, \.params \.num\s*\{\s*text-align:\s*right;\s*\}/);
     // Dark-mode primary button uses --on-accent (#7)
     expect(STYLE).toMatch(/\[data-theme="dark"\][^}]*--on-accent:\s*#0a0d12;/);
     expect(STYLE).toMatch(/\.btn-primary\s*\{[^}]*color:\s*var\(--on-accent\);/);

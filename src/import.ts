@@ -161,7 +161,13 @@ export function addAll(paths: string[], options: { entriesDir: string; generator
   const runs = findRunDirs(paths)
     .map(readRun)
     .filter((r) => isCandidate(r) && !known.has(sourceKey(r)))
-    .sort((a, b) => (b.judge?.score ?? -1) - (a.judge?.score ?? -1) || a.dir.localeCompare(b.dir));
+    .sort((a, b) => (b.judge?.score ?? -1) - (a.judge?.score ?? -1) || a.dir.localeCompare(b.dir))
+    .filter((r) => {
+      const key = sourceKey(r);
+      if (known.has(key)) return false;
+      known.add(key);
+      return true;
+    });
   const groups = assignGroups(runs, libraryItems(entries));
   const taken = new Set(existsSync(options.entriesDir) ? readdirSync(options.entriesDir) : []);
   return runs.map((run) => {

@@ -220,6 +220,26 @@ export function formatCandidates(
   return lines.join("\n");
 }
 
+/**
+ * What a new import of the same run keeps of the entry: the fields the owner sets by hand, and the
+ * generator version, which `--add-all --generator` may have set.
+ */
+function ownerFields(old: EntryMeta): Partial<EntryMeta> {
+  const { tags, generator, license, featured, hidden, rating } = old;
+  return {
+    tags,
+    generator,
+    license,
+    featured,
+    hidden,
+    rating,
+    ...(old.added ? { added: old.added } : {}),
+    ...(old.group ? { group: old.group } : {}),
+    // A kind that the import made up follows the name.
+    ...(old.kind && old.kind !== defaultKind(old.name) ? { kind: old.kind } : {}),
+  };
+}
+
 function addEntry(
   runDir: string,
   options: { slug?: string; kind?: string; tags?: string[]; generator?: string; force: boolean; entriesDir: string },
@@ -228,16 +248,31 @@ function addEntry(
   if (!run.recipePath) throw new Error(`${runDir}: no artifacts/recipe.json`);
   if (!isCandidate(run))
     console.warn(`warning: the run did not pass every check (${run.checks.passed}/${run.checks.total}, ${run.status})`);
-  const slug = options.slug ? slugify(options.slug) : slugify(run.name);
+  const generator = checkGenerator(options.generator);
+  const entries = loadEntries(options.entriesDir);
+  const isSameRun = (e: Entry) => !!e.meta.source && sourceKey(e.meta.source) === sourceKey(run);
+  // The run's own entry may have another slug than its name gives (`gear-2`).
+  const own = options.force ? entries.find(isSameRun)?.slug : undefined;
+  const slug = options.slug ? slugify(options.slug) : (own ?? slugify(run.name));
   const dir = join(options.entriesDir, slug);
   if (existsSync(dir) && !options.force) throw new Error(`${dir} exists (pick another --slug, or --force)`);
-  const library = libraryItems(loadEntries(options.entriesDir).filter((e) => e.slug !== slug));
-  const group = assignGroups([run], library).get(run);
-  const { meta, description } = entryFromRun(run, { ...options, generator: checkGenerator(options.generator), group });
+  const old = entries.find((e) => e.slug === slug);
+  const group = assignGroups([run], libraryItems(entries.filter((e) => e !== old))).get(run);
+  const { meta: fresh, description } = entryFromRun(run, { group });
+  const { kind, tags } = options;
+  const meta: EntryMeta = {
+    ...fresh,
+    ...(old && isSameRun(old) ? ownerFields(old.meta) : {}),
+    ...(kind !== undefined ? { kind } : {}),
+    ...(tags ? { tags } : {}),
+    ...(generator ? { generator } : {}),
+  };
   writeEntry(dir, run, meta, description);
-  console.log(
-    `added ${dir}/ (${meta.name}, ${meta.generator}, group ${group}). Read entry.md: the description is a first draft.`,
-  );
+  const what = `${dir}/ (${meta.name}, ${meta.generator}, group ${meta.group})`;
+  if (!old) console.log(`added ${what}. Read entry.md: the description is a first draft.`);
+  else if (isSameRun(old))
+    console.log(`replaced ${what}. The fields set by hand are kept; the description is a first draft again.`);
+  else console.log(`replaced ${what}: it was another run (${old.meta.name}), nothing of it is kept.`);
 }
 
 if (import.meta.main) {

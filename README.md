@@ -73,6 +73,10 @@ different runs) share a key. A group that already has entries keeps its key; a n
 of its best run's kind. The grouping is plain heuristics (name words and recipe structure), no
 model calls.
 
+`--add --force` imports a run again, for example after it was judged. It replaces the
+run's own entry and keeps the fields set by hand and the generator version; the description becomes a
+first draft again.
+
 The description is a first draft: taken from the agent's final reply when `run.json` is still there
 (the part that says what it built, without the params table, the checks and the complaints), else
 from the judge's reasons. Edit it, and set `featured`, `hidden` or `rating` by hand.

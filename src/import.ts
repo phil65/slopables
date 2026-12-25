@@ -279,7 +279,8 @@ if (import.meta.main) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      add: { type: "string" },
+      // `multiple` only to see a repeated --add
+      add: { type: "string", multiple: true },
       "add-all": { type: "boolean", default: false },
       slug: { type: "string" },
       kind: { type: "string" },
@@ -299,11 +300,14 @@ if (import.meta.main) {
   bun run import --add-all <results-dir>... [--generator tool@version]
                                       add every run that passed its checks and is not in the library yet`);
     } else if (values.add) {
+      const [runDir, ...more] = [...values.add, ...positionals];
+      if (more.length || values["add-all"])
+        throw new Error("--add takes one run folder; use --add-all <results-dir>... for several runs");
       const tags = values.tags
         ?.split(",")
         .map((t) => t.trim())
         .filter(Boolean);
-      addEntry(values.add, {
+      addEntry(runDir!, {
         slug: values.slug,
         kind: values.kind,
         tags,
@@ -312,6 +316,8 @@ if (import.meta.main) {
         entriesDir: values.entries,
       });
     } else if (values["add-all"]) {
+      const single = (["slug", "kind", "tags", "force"] as const).filter((o) => values[o]);
+      if (single.length) throw new Error(`--${single.join(", --")} only with --add, not with --add-all`);
       const added = addAll(positionals, { entriesDir: values.entries, generator: values.generator });
       for (const a of added) {
         const score = a.run.judge ? String(a.run.judge.score).padStart(3) : "  -";

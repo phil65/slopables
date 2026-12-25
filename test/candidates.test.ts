@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import {
@@ -359,6 +359,18 @@ describe("--add-all", () => {
 
   test("--generator must be tool@version", () => {
     expect(() => addAll([results], { entriesDir, generator: "formcad" })).toThrow("<tool>@<version>");
+  });
+
+  test("arguments that would be ignored are errors, and nothing is written", async () => {
+    const [one, two] = ["sonnet", "haiku"].map((v) => join(results, "machine", "0.34.1", v, "1"));
+    const args = ["--entries", join(tmp, "unwritten")];
+    await expect(importCli("--add", one!, two!, ...args)).rejects.toThrow("--add takes one run folder");
+    await expect(importCli("--add", one!, "--add", two!, ...args)).rejects.toThrow("--add takes one run folder");
+    await expect(importCli("--add", one!, "--add-all", ...args)).rejects.toThrow("--add takes one run folder");
+    await expect(importCli("--add-all", results, "--tags", "demo", "--force", ...args)).rejects.toThrow(
+      "--tags, --force only with --add",
+    );
+    expect(existsSync(join(tmp, "unwritten"))).toBe(false);
   });
 
   test("deduplicates the same run across multiple input directories", () => {

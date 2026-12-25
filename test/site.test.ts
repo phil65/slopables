@@ -347,6 +347,56 @@ describe("build", () => {
     }
   });
 
+  test("deletes only what a build wrote", async () => {
+    const opts = {
+      entriesDir: entries,
+      cacheDir: cache,
+      toolsDir: join(tmp, "tools"),
+      generators: { formcad: fakeGenerator([]) },
+      convert: fakeConvert,
+      log: () => {},
+    };
+    const docs = join(tmp, "docs");
+    mkdirSync(docs);
+    await build({ ...opts, outDir: docs });
+    await build({ ...opts, outDir: docs });
+    expect(existsSync(join(docs, "index.html"))).toBe(true);
+
+    // A folder with other files, also with an index.json of another tool
+    const other = join(tmp, "other");
+    mkdirSync(other);
+    writeFileSync(join(other, "roadmap.md"), "plans");
+    await expect(build({ ...opts, outDir: other })).rejects.toThrow("not a site of an earlier build");
+    writeFileSync(join(other, "index.json"), "{}");
+    await expect(build({ ...opts, outDir: other })).rejects.toThrow("not a site of an earlier build");
+    expect(readFileSync(join(other, "roadmap.md"), "utf8")).toBe("plans");
+
+    // The folder with the sources or the working directory in it, even if it looks like a site
+    writeFileSync(join(tmp, "index.json"), indexJson([]));
+    await expect(build({ ...opts, outDir: tmp })).rejects.toThrow("the build would delete");
+    await expect(build({ ...opts, outDir: entries })).rejects.toThrow("the build would delete");
+    rmSync(join(tmp, "index.json"));
+    await expect(build({ ...opts, outDir: "." })).rejects.toThrow("the build would delete");
+    expect(loadEntries(entries).map((e) => e.slug)).toEqual(["alpha"]);
+
+    // Other files in the cache and tools folders stay
+    for (const dir of [join(cache, "notes"), join(cache, "gone.tmp"), join(tmp, "tools", "notes")])
+      mkdirSync(dir, { recursive: true });
+    mkdirSync(join(tmp, "tools", "formcad@0.1.0"));
+    await build({ ...opts, outDir: out });
+    expect(readdirSync(cache).sort()).toEqual(["alpha", "notes"]);
+    expect(readdirSync(join(tmp, "tools"))).toEqual(["notes"]);
+    rmSync(join(cache, "notes"), { recursive: true });
+  });
+
+  test("a mistyped --entries stops the build before it touches anything", async () => {
+    const script = join(import.meta.dir, "..", "src", "build.ts");
+    const args = ["--entries", join(tmp, "entires"), "--out", out, "--cache", cache, "--tools", join(tmp, "tools")];
+    await expect(run([process.execPath, script, ...args], tmp)).rejects.toThrow("no folder");
+    expect(readdirSync(cache)).toEqual(["alpha"]);
+    expect(JSON.parse(readFileSync(join(out, "index.json"), "utf8")).count).toBe(1);
+  });
+
   test("a broken build.json means stale, not a crash", async () => {
     const calls: string[] = [];
     const opts = {

@@ -116,7 +116,8 @@ downloads; provenance) and `index.json`, the same data for machines (format 1: p
 kind, tags, description, generator, provenance, the selection fields above, params, and the file
 paths relative to the site root).
 
-A build takes a few seconds per entry; with no entries it writes an empty gallery. The workflow
+A build takes a few seconds per entry; with no entries it writes an empty gallery. It replaces the
+folder given as `--out`, but only one that is empty or holds an earlier site. The workflow
 `.github/workflows/gallery.yml` runs tests and the build on every push and pull request, keeps
 `.cache/build` and `.cache/tools` in the Actions cache, and deploys `site/` to Pages, only from
 `main`.

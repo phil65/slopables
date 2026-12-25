@@ -506,6 +506,9 @@ describe("entry viewer and styles", () => {
     );
     // Mobile .wrap keeps top/bottom padding of .hero/.main-index/.detail-main (#6)
     expect(STYLE).toMatch(/@media\s*\(max-width:\s*680px\)\s*\{[^}]*\.wrap\s*\{\s*padding-inline:\s*1rem;\s*\}/);
+    // Wide tables and code blocks of a description scroll on their own
+    expect(STYLE).toMatch(/\.description table, \.description pre\s*\{[^}]*display:\s*block;[^}]*overflow-x:\s*auto;/);
+    expect(STYLE).toMatch(/\.description\s*\{\s*overflow-wrap:\s*break-word;\s*\}/);
     // Dark-mode primary button uses --on-accent (#7)
     expect(STYLE).toMatch(/\[data-theme="dark"\][^}]*--on-accent:\s*#0a0d12;/);
     expect(STYLE).toMatch(/\.btn-primary\s*\{[^}]*color:\s*var\(--on-accent\);/);

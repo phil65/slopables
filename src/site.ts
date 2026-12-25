@@ -70,8 +70,9 @@ export function formatBytes(bytes: number): string {
 export function summary(description: string, max = 200): string {
   const plain = description
     .split(/\n\s*\n/)[0]!
-    .replace(/[*_`#>]/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*`#>]/g, "")
+    .replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, "")
     .replace(/\s+/g, " ")
     .trim();
   return plain.length <= max ? plain : `${plain.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
@@ -161,14 +162,14 @@ ${THEME_TOGGLE_SCRIPT}
 `;
 }
 
-function modelKey(entry: Entry): string {
-  return (entry.meta.source?.variant || entry.meta.source?.agent || "unknown").toLowerCase();
-}
-
 function modelLabel(entry: Entry): string {
-  const raw = entry.meta.source?.agent || entry.meta.source?.variant;
+  const raw = (entry.meta.source?.agent || entry.meta.source?.variant)?.trim().replace(/\s+/g, " ");
   if (!raw) return "Unknown";
   return raw.replace(/^claude-code\s+/i, "Claude ").replace(/\b([a-z])/g, (m) => m.toUpperCase());
+}
+
+function modelKey(entry: Entry): string {
+  return modelLabel(entry).toLowerCase();
 }
 
 function scoreTone(score: number | undefined): string {
@@ -223,24 +224,32 @@ interface ModelStat {
   count: number;
   meanScore: number | null;
   wins: number;
-  passRate: number | null;
 }
 
 function computeModelStats(entries: SiteEntry[]): ModelStat[] {
-  const map = new Map<
-    string,
-    { label: string; scores: number[]; wins: number; passed: number; total: number; count: number }
-  >();
+  // Judge scores are centred per (experiment, task): only comparisons with at least two distinct
+  // models say anything about how models compare to each other.
+  const modelsPerTask = new Map<string, Set<string>>();
   for (const { entry } of entries) {
-    if (!entry.meta.source) continue;
+    const s = entry.meta.source;
+    if (!s || entry.meta.judge?.score === undefined) continue;
+    const taskKey = `${s.experiment}\0${s.task}`;
+    const set = modelsPerTask.get(taskKey) ?? new Set<string>();
+    set.add(modelKey(entry));
+    modelsPerTask.set(taskKey, set);
+  }
+
+  const map = new Map<string, { label: string; scores: number[]; wins: number; count: number }>();
+  for (const { entry } of entries) {
+    const s = entry.meta.source;
+    if (!s) continue;
     const key = modelKey(entry);
-    const cur = map.get(key) ?? { label: modelLabel(entry), scores: [], wins: 0, passed: 0, total: 0, count: 0 };
+    const cur = map.get(key) ?? { label: modelLabel(entry), scores: [], wins: 0, count: 0 };
     cur.count++;
-    if (entry.meta.judge?.score !== undefined) cur.scores.push(entry.meta.judge.score);
-    if (entry.meta.judge?.rank === 1) cur.wins++;
-    if (entry.meta.checks) {
-      cur.passed += entry.meta.checks.passed;
-      cur.total += entry.meta.checks.total;
+    const comparable = (modelsPerTask.get(`${s.experiment}\0${s.task}`)?.size ?? 0) >= 2;
+    if (comparable) {
+      if (entry.meta.judge?.score !== undefined) cur.scores.push(entry.meta.judge.score);
+      if (entry.meta.judge?.rank === 1) cur.wins++;
     }
     map.set(key, cur);
   }
@@ -251,7 +260,6 @@ function computeModelStats(entries: SiteEntry[]): ModelStat[] {
       count: v.count,
       meanScore: v.scores.length ? Math.round(v.scores.reduce((a, b) => a + b, 0) / v.scores.length) : null,
       wins: v.wins,
-      passRate: v.total ? Math.round((v.passed / v.total) * 100) : null,
     }))
     .sort((a, b) => (b.meanScore ?? -1) - (a.meanScore ?? -1) || b.count - a.count || a.label.localeCompare(b.label));
 }
@@ -266,17 +274,24 @@ function evalOverviewHtml(entries: SiteEntry[]): string {
         m.meanScore !== null
           ? `<div class="score-track"><div class="score-fill tone-${scoreTone(m.meanScore)}" style="width:${m.meanScore}%"></div></div>`
           : "";
-      const meanText = m.meanScore !== null ? `${m.meanScore}` : "—";
       const winsText = m.wins > 0 ? `<span class="model-win">#1 ×${m.wins}</span>` : "";
+      const countText = `${m.count} ${m.count === 1 ? "object" : "objects"}`;
+      const metrics =
+        m.meanScore !== null
+          ? `<div class="model-metrics">
+<div><span class="metric-big">${esc(m.meanScore)}</span><span class="metric-unit">avg judge</span></div>
+<div class="model-sub">${esc(countText)}</div>
+</div>`
+          : `<div class="model-metrics">
+<div><span class="metric-big">${esc(m.count)}</span><span class="metric-unit">${m.count === 1 ? "object" : "objects"}</span></div>
+<div class="model-sub">Not compared across models</div>
+</div>`;
       return `<button type="button" class="model-card" data-model-pick="${esc(m.key)}" aria-pressed="false">
 <div class="model-card-top">
 <span class="model-name">${esc(m.label)}</span>
 ${winsText}
 </div>
-<div class="model-metrics">
-<div><span class="metric-big">${esc(meanText)}</span><span class="metric-unit">avg judge</span></div>
-<div class="model-sub">${esc(m.count)} ${m.count === 1 ? "object" : "objects"}${m.passRate !== null ? ` · ${m.passRate}% checks` : ""}</div>
-</div>
+${metrics}
 ${bar}
 </button>`;
     })

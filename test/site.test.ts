@@ -94,6 +94,110 @@ describe("pages", () => {
   test("text is escaped and summarised", () => {
     expect(esc(`<a href="x">'`)).toBe("&lt;a href=&quot;x&quot;&gt;&#39;");
     expect(summary("**A box** with `code`.\n\nMore.")).toBe("A box with code.");
+    expect(summary("Exported to `geneva_drive.step`. The _wheel_ radius `r_w` follows __pin_count__.")).toBe(
+      "Exported to geneva_drive.step. The wheel radius r_w follows pin_count.",
+    );
+  });
+
+  test("model cards group by agent/model rather than free-text variant name", () => {
+    const mk = (slug: string, experiment: string, variant: string, agent: string | undefined, score: number) => ({
+      entry: {
+        slug,
+        dir: "",
+        description: "",
+        meta: {
+          name: slug,
+          kind: "",
+          tags: [],
+          generator: "formcad@0.34.2",
+          license: "",
+          added: "",
+          source: { experiment, task: "machine", variant, repeat: 1, ...(agent ? { agent } : {}) },
+          judge: { score, rank: 1, of: 2 },
+        },
+      },
+      params: [],
+      generatorHomepage: "",
+      files: {},
+      selection: { default: true, reason: "" },
+    });
+    const html = indexHtml([
+      mk("a", "exp1", "designer", "claude-code opus", 80),
+      mk("b", "exp1", "designer", "acp gpt-6.3-astra", 20),
+    ]);
+    const cards = [...html.matchAll(/<button type="button" class="model-card"[\s\S]*?<\/button>/g)].map((m) =>
+      m[0]
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+    );
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toContain("Claude Opus");
+    expect(cards[0]).toContain("80 avg judge");
+    expect(cards[1]).toContain("Acp Gpt-6.3-Astra");
+    expect(cards[1]).toContain("20 avg judge");
+  });
+
+  test("model cards only show avg judge, bar, and #1 wins when judged against another model in the same task", () => {
+    const mk = (
+      slug: string,
+      experiment: string,
+      variant: string,
+      agent: string,
+      score: number,
+      rank: number,
+      of: number,
+    ) => ({
+      entry: {
+        slug,
+        dir: "",
+        description: "",
+        meta: {
+          name: slug,
+          kind: "",
+          tags: [],
+          generator: "formcad@0.34.2",
+          license: "",
+          added: "",
+          source: { experiment, task: "machine", variant, repeat: 1, agent },
+          judge: { score, rank, of },
+          checks: { passed: 10, total: 10 },
+        },
+      },
+      params: [],
+      generatorHomepage: "",
+      files: {},
+      selection: { default: true, reason: "" },
+    });
+    const html = indexHtml([
+      mk("s1", "freestyle", "sonnet", "claude-code sonnet", 70, 1, 2),
+      mk("h1", "freestyle", "haiku", "claude-code haiku", 30, 2, 2),
+      mk("o1", "freestyle-opus", "opus", "claude-code opus", 60, 1, 3),
+      mk("o2", "freestyle-opus", "opus", "claude-code opus", 40, 2, 3),
+    ]);
+    const rawCards = [...html.matchAll(/<button type="button" class="model-card"[\s\S]*?<\/button>/g)].map((m) => m[0]);
+    expect(rawCards).toHaveLength(3);
+    const sonnetCard = rawCards.find((c) => c.includes("Claude Sonnet"))!;
+    const haikuCard = rawCards.find((c) => c.includes("Claude Haiku"))!;
+    const opusCard = rawCards.find((c) => c.includes("Claude Opus"))!;
+
+    // Head-to-head models keep avg judge, score bar, and #1 badge, without redundant "% checks"
+    expect(sonnetCard).toContain("70");
+    expect(sonnetCard).toContain("avg judge");
+    expect(sonnetCard).toContain("#1 ×1");
+    expect(sonnetCard).toContain("score-track");
+    expect(sonnetCard).not.toContain("% checks");
+
+    expect(haikuCard).toContain("30");
+    expect(haikuCard).toContain("avg judge");
+    expect(haikuCard).not.toContain("% checks");
+
+    // Solo-experiment model gets no misleading avg judge, score bar, or #1 win
+    expect(opusCard.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain("2 objects");
+    expect(opusCard).not.toContain("avg judge");
+    expect(opusCard).not.toContain("#1");
+    expect(opusCard).not.toContain("score-track");
+    expect(opusCard).not.toContain("% checks");
   });
 });
 

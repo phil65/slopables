@@ -3,6 +3,8 @@
  * the generator version and BUILD_VERSION), then the gallery pages and `index.json`.
  *
  *   bun run build [--entries entries] [--out site] [--cache .cache/build] [--tools .cache/tools] [--jobs 3]
+ *
+ * It deletes only what a build wrote: `--out` must be missing, empty or an earlier site.
  */
 import { createHash } from "node:crypto";
 import {
@@ -17,7 +19,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { availableParallelism } from "node:os";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { type Entry, loadEntries, splitGenerator } from "./entry.ts";
 import { GENERATORS, type Generator } from "./generators.ts";
@@ -177,6 +179,29 @@ function prepareSiteEntry(
   return { site, dest };
 }
 
+/** `path` is `dir` or below it. */
+function isInside(dir: string, path: string): boolean {
+  const rel = relative(resolve(dir), resolve(path));
+  return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
+/** Throws unless `outDir`, which the build replaces, is missing, empty or a site of an earlier build. */
+function checkOutDir(outDir: string, inputs: string[]) {
+  for (const path of inputs)
+    if (isInside(outDir, path)) throw new Error(`the build would delete ${resolve(path)}: use another --out`);
+  if (!existsSync(outDir) || !readdirSync(outDir).length) return;
+  try {
+    const index = JSON.parse(readFileSync(join(outDir, "index.json"), "utf8")) as {
+      format?: unknown;
+      entries?: unknown;
+    };
+    if (typeof index.format === "number" && Array.isArray(index.entries)) return;
+  } catch {
+    // no index.json, or not one of ours
+  }
+  throw new Error(`${outDir} is not empty and not a site of an earlier build: use another --out, or empty it`);
+}
+
 export async function build(options: BuildOptions): Promise<EntryResult[]> {
   const { entriesDir, outDir, cacheDir } = options;
   const jobs = options.jobs ?? 3;
@@ -184,15 +209,17 @@ export async function build(options: BuildOptions): Promise<EntryResult[]> {
   const toolsDir = resolve(options.toolsDir ?? join(cacheDir, "..", "tools"));
   const generators = options.generators ?? GENERATORS;
   const log = options.log ?? console.log;
+  checkOutDir(outDir, [process.cwd(), entriesDir, cacheDir, toolsDir]);
   // Hidden entries are not built, not shown and not in index.json.
   const entries = loadEntries(entriesDir).filter((e) => !e.meta.hidden);
   mkdirSync(cacheDir, { recursive: true });
   const planned = entries.map((entry) => plan(entry, generators, cacheDir));
 
-  // Drop cached outputs of entries that are gone.
+  // Drop cached outputs of entries that are gone, and what an interrupted build left.
   const slugs = new Set(entries.map((e) => e.slug));
   for (const name of readdirSync(cacheDir))
-    if (!slugs.has(name)) rmSync(join(cacheDir, name), { recursive: true, force: true });
+    if (!slugs.has(name) && (name.endsWith(".tmp") || existsSync(join(cacheDir, name, STAMP))))
+      rmSync(join(cacheDir, name), { recursive: true, force: true });
 
   // Install each generator version once before the parallel builds (concurrent installs race).
   const toPrepare = new Map(planned.filter((p) => !p.fresh).map((p) => [p.entry.meta.generator, p]));
@@ -202,7 +229,7 @@ export async function build(options: BuildOptions): Promise<EntryResult[]> {
   if (existsSync(toolsDir)) {
     const used = new Set(entries.map((e) => e.meta.generator));
     for (const name of readdirSync(toolsDir))
-      if (!used.has(name)) rmSync(join(toolsDir, name), { recursive: true, force: true });
+      if (!used.has(name) && /^[^@]+@[^@]+$/.test(name)) rmSync(join(toolsDir, name), { recursive: true, force: true });
   }
 
   const results = await pool(planned, jobs, async (p): Promise<EntryResult> => {
@@ -227,6 +254,8 @@ export async function build(options: BuildOptions): Promise<EntryResult[]> {
 
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
+  // Marks the folder as a site from the start, so that the next build can replace an interrupted one.
+  writeFileSync(join(outDir, "index.json"), indexJson([]));
   const selections = selectDefaults(
     entries.map((e) => ({ slug: e.slug, group: e.meta.group, featured: e.meta.featured, score: e.meta.judge?.score })),
   );
@@ -249,7 +278,7 @@ export async function build(options: BuildOptions): Promise<EntryResult[]> {
 if (import.meta.main) {
   const { values } = parseArgs({
     options: {
-      entries: { type: "string", default: "entries" },
+      entries: { type: "string" },
       out: { type: "string", default: "site" },
       cache: { type: "string", default: ".cache/build" },
       tools: { type: "string", default: ".cache/tools" },
@@ -258,8 +287,10 @@ if (import.meta.main) {
   });
   const started = performance.now();
   try {
+    // A mistyped folder would count as an empty library: an empty gallery, and the caches dropped.
+    if (values.entries !== undefined && !existsSync(values.entries)) throw new Error(`no folder ${values.entries}`);
     const results = await build({
-      entriesDir: values.entries,
+      entriesDir: values.entries ?? "entries",
       outDir: values.out,
       cacheDir: values.cache,
       toolsDir: values.tools,

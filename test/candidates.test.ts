@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import {
@@ -17,7 +17,8 @@ import {
   stem,
 } from "../src/candidates.ts";
 import { addAll, entryFromRun, formatCandidates } from "../src/import.ts";
-import { loadEntries } from "../src/entry.ts";
+import { type EntryMeta, loadEntries, readEntry, serializeEntry } from "../src/entry.ts";
+import { run } from "../src/generators.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "slopables-candidates-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -197,6 +198,13 @@ describe("runs", () => {
     expect(other).not.toContain("[in library");
   });
 
+  test("the listing shows the group also when its best run is in the library", () => {
+    const runs = findRunDirs([join(tmp, "exp")]).map(readRun);
+    const inLibrary = new Map([["exp/machine/0.34.1/sonnet/1", "crank-slider-press"]]);
+    const added = new Map([[runs.find((r) => isCandidate(r) && r.variant === "haiku")!, "crank-sliders"]]);
+    expect(formatCandidates(runs, inLibrary, tmp, added)).toContain("keep the best)  [group: crank-sliders]");
+  });
+
   test("a judge without rank prints no rank", () => {
     const run = readRun(good);
     run.judge = { ...run.judge!, rank: undefined };
@@ -234,6 +242,67 @@ describe("runs", () => {
     expect(description).toBe("A crank-slider press.");
     const other = entryFromRun(readRun(join(tmp, "exp", "machine", "0.34.1", "haiku", "1")));
     expect(other.description).toBe("A plain slider.");
+  });
+});
+
+/** Runs the import script and returns its output. */
+const importCli = (...args: string[]) =>
+  run([process.execPath, join(import.meta.dir, "..", "src", "import.ts"), ...args], tmp);
+
+describe("--add --force", () => {
+  const entriesDir = join(tmp, "forced");
+  const first = fakeRun("forced-runs", "machine", "sonnet", 1, { name: "Belt tensioner", answer: "A belt tensioner." });
+  const second = fakeRun("forced-runs", "machine", "opus", 1, { name: "Cable drum", answer: "A cable drum." });
+  const add = (dir: string, ...args: string[]) => importCli("--add", dir, "--entries", entriesDir, ...args);
+  const byHand: Partial<EntryMeta> = {
+    kind: "tensioner",
+    tags: ["belt"],
+    generator: "formcad@0.34.2",
+    license: "CC-BY-4.0",
+    added: "2026-12-01",
+    group: "belts",
+    featured: true,
+    hidden: true,
+    rating: 90,
+  };
+
+  test("the same run again keeps what the owner set, unless an option replaces it", async () => {
+    expect(await add(first)).toContain("added ");
+    const { meta } = readEntry(entriesDir, "belt-tensioner");
+    writeFileSync(
+      join(entriesDir, "belt-tensioner", "entry.md"),
+      serializeEntry({ ...meta, ...byHand, checks: { passed: 1, total: 1 } }, "Edited."),
+    );
+    expect(await add(first, "--force")).toContain("replaced ");
+    const again = readEntry(entriesDir, "belt-tensioner");
+    expect(again.meta).toEqual({ ...meta, ...byHand });
+    expect(again.description).toBe("A belt tensioner.");
+
+    await add(first, "--force", "--tags", "a,b", "--kind", "k", "--generator", "formcad@0.35.0");
+    expect(readEntry(entriesDir, "belt-tensioner").meta).toEqual({
+      ...meta,
+      ...byHand,
+      tags: ["a", "b"],
+      kind: "k",
+      generator: "formcad@0.35.0",
+    });
+  });
+
+  test("without --slug it replaces the run's own entry, not the one its name gives", async () => {
+    const twin = fakeRun("forced-runs", "machine", "haiku", 1, { name: "Belt tensioner" });
+    await add(twin, "--slug", "belt-tensioner-2");
+    const before = readEntry(entriesDir, "belt-tensioner").meta;
+    expect(await add(twin, "--force")).toContain("belt-tensioner-2/ (");
+    expect(readEntry(entriesDir, "belt-tensioner").meta).toEqual(before);
+    expect(loadEntries(entriesDir)).toHaveLength(2);
+  });
+
+  test("another run in its place keeps nothing and says so", async () => {
+    const out = await add(second, "--force", "--slug", "belt-tensioner");
+    expect(out).toContain("it was another run (Belt tensioner)");
+    const { meta } = readEntry(entriesDir, "belt-tensioner");
+    expect(meta).toMatchObject({ name: "Cable drum", kind: "cable drum", tags: [], license: "", group: "cable-drum" });
+    expect(meta).not.toHaveProperty("hidden");
   });
 });
 
@@ -297,6 +366,22 @@ describe("--add-all", () => {
 
   test("--generator must be tool@version", () => {
     expect(() => addAll([results], { entriesDir, generator: "formcad" })).toThrow("<tool>@<version>");
+  });
+
+  test("arguments that would be ignored are errors, and nothing is written", async () => {
+    const [one, two] = ["sonnet", "haiku"].map((v) => join(results, "machine", "0.34.1", v, "1"));
+    const args = ["--entries", join(tmp, "unwritten")];
+    await expect(importCli("--add", one!, two!, ...args)).rejects.toThrow("--add takes one run folder");
+    await expect(importCli("--add", one!, "--add", two!, ...args)).rejects.toThrow("--add takes one run folder");
+    await expect(importCli("--add", one!, "--add-all", ...args)).rejects.toThrow("--add takes one run folder");
+    await expect(importCli("--add-all", results, "--tags", "demo", "--force", ...args)).rejects.toThrow(
+      "--tags, --force only with --add",
+    );
+    await expect(importCli("--add-all", results, "--tags", "", ...args)).rejects.toThrow("--tags only with --add");
+    await expect(importCli(results, "--tags", "demo", "--generator", "formcad@1.0.0", ...args)).rejects.toThrow(
+      "--tags, --generator without --add or --add-all",
+    );
+    expect(existsSync(join(tmp, "unwritten"))).toBe(false);
   });
 
   test("deduplicates the same run across multiple input directories", () => {

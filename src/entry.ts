@@ -105,7 +105,12 @@ export function toMeta(data: Record<string, unknown>, where: string): EntryMeta 
   if (!/^[a-z0-9][\w.-]*@[\w.+-]+$/i.test(generator)) {
     throw new Error(`${where}: generator must be <tool>@<version> (got "${generator}")`);
   }
-  const tags = Array.isArray(data.tags) ? data.tags.map((t) => str(t)).filter(Boolean) : [];
+  // YAML 1.2 reads `hidden: yes` as a string: an error, or the entry would be published.
+  for (const key of ["featured", "hidden"]) {
+    if (data[key] != null && typeof data[key] !== "boolean") throw new Error(`${where}: ${key} must be true or false`);
+  }
+  if (data.tags != null && !Array.isArray(data.tags)) throw new Error(`${where}: tags must be a list, like [a, b]`);
+  const tags = (data.tags ?? []).map((t) => str(t)).filter(Boolean);
   // YAML reads an unquoted 2026-12-15 as a string in Bun; a Date would come from other parsers.
   const added = data.added instanceof Date ? data.added.toISOString().slice(0, 10) : str(data.added);
   const rating = data.rating;

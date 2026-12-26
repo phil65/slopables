@@ -377,6 +377,10 @@ describe("--add-all", () => {
     await expect(importCli("--add-all", results, "--tags", "demo", "--force", ...args)).rejects.toThrow(
       "--tags, --force only with --add",
     );
+    await expect(importCli("--add-all", results, "--tags", "", ...args)).rejects.toThrow("--tags only with --add");
+    await expect(importCli(results, "--tags", "demo", "--generator", "formcad@1.0.0", ...args)).rejects.toThrow(
+      "--tags, --generator without --add or --add-all",
+    );
     expect(existsSync(join(tmp, "unwritten"))).toBe(false);
   });
 

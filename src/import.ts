@@ -292,6 +292,9 @@ if (import.meta.main) {
       help: { type: "boolean", short: "h", default: false },
     },
   });
+  const single = (["slug", "kind", "tags", "force"] as const).filter(
+    (o) => values[o] !== undefined && values[o] !== false,
+  );
   try {
     if (values.help || (!values.add && !positionals.length)) {
       console.log(`Usage:
@@ -317,7 +320,6 @@ if (import.meta.main) {
         entriesDir: values.entries,
       });
     } else if (values["add-all"]) {
-      const single = (["slug", "kind", "tags", "force"] as const).filter((o) => values[o]);
       if (single.length) throw new Error(`--${single.join(", --")} only with --add, not with --add-all`);
       const added = addAll(positionals, { entriesDir: values.entries, generator: values.generator });
       for (const a of added) {
@@ -328,6 +330,8 @@ if (import.meta.main) {
       }
       console.log(`${added.length} entries added to ${values.entries}/. The descriptions are first drafts.`);
     } else {
+      const ignored = values.generator === undefined ? single : [...single, "generator"];
+      if (ignored.length) throw new Error(`--${ignored.join(", --")} without --add or --add-all`);
       const runs = findRunDirs(positionals).map(readRun);
       const entries = loadEntries(values.entries);
       const inLibrary = new Map<string, string>();

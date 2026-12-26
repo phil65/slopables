@@ -1022,6 +1022,7 @@ button, input, select { font: inherit; color: inherit; }
 .eval-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .eval-table th, .eval-table td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
 .eval-table th { font-size: 0.73rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: color-mix(in srgb, var(--bg-subtle) 55%, var(--surface)); }
+.eval-table .num, .params .num { text-align: right; }
 .eval-row[hidden] { display: none; }
 .eval-row:hover { background: color-mix(in srgb, var(--bg-subtle) 45%, var(--surface)); }
 .eval-row.weak { opacity: 0.78; }
@@ -1084,6 +1085,12 @@ button, input, select { font: inherit; color: inherit; }
 .description p:last-child { margin-bottom: 0; }
 .description ul { margin: 0.35rem 0 0.8rem; padding-left: 1.2rem; color: var(--fg-2); }
 .description strong { color: var(--fg); }
+/* Wide tables and code scroll on their own, long names wrap: the page never scrolls sideways. */
+.description { overflow-wrap: break-word; }
+.description table, .description pre { display: block; max-width: 100%; overflow-x: auto; margin: 0 0 0.8rem; }
+.description table { border-collapse: collapse; font-size: 0.86rem; }
+.description th, .description td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); }
+.description th:not([align]) { text-align: left; }
 
 .downloads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
 .dl-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.55rem 0.75rem; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
@@ -1124,5 +1131,9 @@ table.params { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
   .icon-btn { padding: 0.3rem 0.5rem; font-size: 0.8rem; }
   .toolbar-right { justify-content: stretch; }
   #filter { max-width: none; }
+}
+/* No room for both links; the footer has this one, too. */
+@media (max-width: 350px) {
+  .nav-link[href$="index.json"] { display: none; }
 }
 `;

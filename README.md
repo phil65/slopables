@@ -45,6 +45,9 @@ checks: { passed: 36, total: 36 }
 A hand-cranked Geneva drive that feeds a crank-slider. ...
 ```
 
+`featured` and `hidden` take `true` or `false` (YAML reads `yes` as text) and `tags` a list; anything
+else stops the build.
+
 Everything else (images, models, pages) is built in CI and published to GitHub Pages.
 
 ## Adding entries
@@ -69,6 +72,10 @@ Each entry gets a `group`: runs and entries of the same kind of object (two cran
 different runs) share a key. A group that already has entries keeps its key; a new one gets a slug
 of its best run's kind. The grouping is plain heuristics (name words and recipe structure), no
 model calls.
+
+`--add --force` imports a run again, for example after it was judged. It replaces the
+run's own entry and keeps the fields set by hand and the generator version; the description becomes a
+first draft again.
 
 The description is a first draft: taken from the agent's final reply when `run.json` is still there
 (the part that says what it built, without the params table, the checks and the complaints), else
@@ -116,7 +123,8 @@ downloads; provenance) and `index.json`, the same data for machines (format 1: p
 kind, tags, description, generator, provenance, the selection fields above, params, and the file
 paths relative to the site root).
 
-A build takes a few seconds per entry; with no entries it writes an empty gallery. The workflow
+A build takes a few seconds per entry; with no entries it writes an empty gallery. It replaces the
+folder given as `--out`, but only one that is empty or holds an earlier site. The workflow
 `.github/workflows/gallery.yml` runs tests and the build on every push and pull request, keeps
 `.cache/build` and `.cache/tools` in the Actions cache, and deploys `site/` to Pages, only from
 `main`.

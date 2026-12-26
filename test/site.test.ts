@@ -50,6 +50,20 @@ describe("entry files", () => {
     expect(() => toMeta({ name: "n", generator: "formcad" }, "x")).toThrow("<tool>@<version>");
   });
 
+  test("featured, hidden and tags of the wrong type are errors, not ignored", () => {
+    const read = (line: string) =>
+      toMeta(parseFrontmatter(`---\nname: n\ngenerator: formcad@1\n${line}\n---\n`).data, "x");
+    for (const key of ["featured", "hidden"]) {
+      for (const value of ["yes", "on", '"true"', "1", "no"])
+        expect(() => read(`${key}: ${value}`)).toThrow(`x: ${key} must be true or false`);
+      expect(read(`${key}: true`)).toMatchObject({ [key]: true });
+      for (const value of ["false", ""]) expect(read(`${key}: ${value}`)).not.toHaveProperty(key);
+    }
+    expect(() => read("tags: mechanism, geneva")).toThrow("x: tags must be a list");
+    expect(read("tags: [mechanism, 3]").tags).toEqual(["mechanism", "3"]);
+    expect(read("tags:").tags).toEqual([]);
+  });
+
   test("slugify", () => {
     expect(slugify("OHV engine: gear-driven cam, pushrod & valve")).toBe("ohv-engine-gear-driven-cam-pushrod-valve");
     expect(slugify("Zahnräder")).toBe("zahnrader");
@@ -347,6 +361,56 @@ describe("build", () => {
     }
   });
 
+  test("deletes only what a build wrote", async () => {
+    const opts = {
+      entriesDir: entries,
+      cacheDir: cache,
+      toolsDir: join(tmp, "tools"),
+      generators: { formcad: fakeGenerator([]) },
+      convert: fakeConvert,
+      log: () => {},
+    };
+    const docs = join(tmp, "docs");
+    mkdirSync(docs);
+    await build({ ...opts, outDir: docs });
+    await build({ ...opts, outDir: docs });
+    expect(existsSync(join(docs, "index.html"))).toBe(true);
+
+    // A folder with other files, also with an index.json of another tool
+    const other = join(tmp, "other");
+    mkdirSync(other);
+    writeFileSync(join(other, "roadmap.md"), "plans");
+    await expect(build({ ...opts, outDir: other })).rejects.toThrow("not a site of an earlier build");
+    writeFileSync(join(other, "index.json"), "{}");
+    await expect(build({ ...opts, outDir: other })).rejects.toThrow("not a site of an earlier build");
+    expect(readFileSync(join(other, "roadmap.md"), "utf8")).toBe("plans");
+
+    // The folder with the sources or the working directory in it, even if it looks like a site
+    writeFileSync(join(tmp, "index.json"), indexJson([]));
+    await expect(build({ ...opts, outDir: tmp })).rejects.toThrow("the build would delete");
+    await expect(build({ ...opts, outDir: entries })).rejects.toThrow("the build would delete");
+    rmSync(join(tmp, "index.json"));
+    await expect(build({ ...opts, outDir: "." })).rejects.toThrow("the build would delete");
+    expect(loadEntries(entries).map((e) => e.slug)).toEqual(["alpha"]);
+
+    // Other files in the cache and tools folders stay
+    for (const dir of [join(cache, "notes"), join(cache, "gone.tmp"), join(tmp, "tools", "notes")])
+      mkdirSync(dir, { recursive: true });
+    mkdirSync(join(tmp, "tools", "formcad@0.1.0"));
+    await build({ ...opts, outDir: out });
+    expect(readdirSync(cache).sort()).toEqual(["alpha", "notes"]);
+    expect(readdirSync(join(tmp, "tools"))).toEqual(["notes"]);
+    rmSync(join(cache, "notes"), { recursive: true });
+  });
+
+  test("a mistyped --entries stops the build before it touches anything", async () => {
+    const script = join(import.meta.dir, "..", "src", "build.ts");
+    const args = ["--entries", join(tmp, "entires"), "--out", out, "--cache", cache, "--tools", join(tmp, "tools")];
+    await expect(run([process.execPath, script, ...args], tmp)).rejects.toThrow("no folder");
+    expect(readdirSync(cache)).toEqual(["alpha"]);
+    expect(JSON.parse(readFileSync(join(out, "index.json"), "utf8")).count).toBe(1);
+  });
+
   test("a broken build.json means stale, not a crash", async () => {
     const calls: string[] = [];
     const opts = {
@@ -440,8 +504,17 @@ describe("entry viewer and styles", () => {
     expect(STYLE).toMatch(
       /@media\s*\(max-width:\s*900px\)\s*\{[^}]*\.entry\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/,
     );
+    // The top bar fits on the narrowest phones (#3)
+    expect(STYLE).toMatch(
+      /@media\s*\(max-width:\s*350px\)\s*\{\s*\.nav-link\[href\$="index\.json"\]\s*\{\s*display:\s*none;/,
+    );
     // Mobile .wrap keeps top/bottom padding of .hero/.main-index/.detail-main (#6)
     expect(STYLE).toMatch(/@media\s*\(max-width:\s*680px\)\s*\{[^}]*\.wrap\s*\{\s*padding-inline:\s*1rem;\s*\}/);
+    // Wide tables and code blocks of a description scroll on their own
+    expect(STYLE).toMatch(/\.description table, \.description pre\s*\{[^}]*display:\s*block;[^}]*overflow-x:\s*auto;/);
+    expect(STYLE).toMatch(/\.description\s*\{\s*overflow-wrap:\s*break-word;\s*\}/);
+    // Number columns: `.num` alone loses to `.eval-table td` and `.params td`
+    expect(STYLE).toMatch(/\.eval-table \.num, \.params \.num\s*\{\s*text-align:\s*right;\s*\}/);
     // Dark-mode primary button uses --on-accent (#7)
     expect(STYLE).toMatch(/\[data-theme="dark"\][^}]*--on-accent:\s*#0a0d12;/);
     expect(STYLE).toMatch(/\.btn-primary\s*\{[^}]*color:\s*var\(--on-accent\);/);

@@ -205,7 +205,8 @@ export function formatCandidates(
   const groups = group(candidates, runShape, score);
   groups.forEach((members, i) => {
     const label = members.length > 1 ? ` (${members.length} alike: keep the best)` : "";
-    const key = groupKeys.get(members[0]!);
+    // Only runs that are not in the library yet have a key; the best one often is.
+    const key = members.map((m) => groupKeys.get(m)).find(Boolean);
     lines.push("", `${i + 1}. ${defaultKind(members[0]!.name)}${label}${key ? `  [group: ${key}]` : ""}`);
     for (const run of members) {
       const rank = run.judge?.rank !== undefined ? ` #${run.judge.rank}/${run.judge.of}` : "";
@@ -220,6 +221,26 @@ export function formatCandidates(
   return lines.join("\n");
 }
 
+/**
+ * What a new import of the same run keeps of the entry: the fields the owner sets by hand, and the
+ * generator version, which `--add-all --generator` may have set.
+ */
+function ownerFields(old: EntryMeta): Partial<EntryMeta> {
+  const { tags, generator, license, featured, hidden, rating } = old;
+  return {
+    tags,
+    generator,
+    license,
+    featured,
+    hidden,
+    rating,
+    ...(old.added ? { added: old.added } : {}),
+    ...(old.group ? { group: old.group } : {}),
+    // A kind that the import made up follows the name.
+    ...(old.kind && old.kind !== defaultKind(old.name) ? { kind: old.kind } : {}),
+  };
+}
+
 function addEntry(
   runDir: string,
   options: { slug?: string; kind?: string; tags?: string[]; generator?: string; force: boolean; entriesDir: string },
@@ -228,23 +249,39 @@ function addEntry(
   if (!run.recipePath) throw new Error(`${runDir}: no artifacts/recipe.json`);
   if (!isCandidate(run))
     console.warn(`warning: the run did not pass every check (${run.checks.passed}/${run.checks.total}, ${run.status})`);
-  const slug = options.slug ? slugify(options.slug) : slugify(run.name);
+  const generator = checkGenerator(options.generator);
+  const entries = loadEntries(options.entriesDir);
+  const isSameRun = (e: Entry) => !!e.meta.source && sourceKey(e.meta.source) === sourceKey(run);
+  // The run's own entry may have another slug than its name gives (`gear-2`).
+  const own = options.force ? entries.find(isSameRun)?.slug : undefined;
+  const slug = options.slug ? slugify(options.slug) : (own ?? slugify(run.name));
   const dir = join(options.entriesDir, slug);
   if (existsSync(dir) && !options.force) throw new Error(`${dir} exists (pick another --slug, or --force)`);
-  const library = libraryItems(loadEntries(options.entriesDir).filter((e) => e.slug !== slug));
-  const group = assignGroups([run], library).get(run);
-  const { meta, description } = entryFromRun(run, { ...options, generator: checkGenerator(options.generator), group });
+  const old = entries.find((e) => e.slug === slug);
+  const group = assignGroups([run], libraryItems(entries.filter((e) => e !== old))).get(run);
+  const { meta: fresh, description } = entryFromRun(run, { group });
+  const { kind, tags } = options;
+  const meta: EntryMeta = {
+    ...fresh,
+    ...(old && isSameRun(old) ? ownerFields(old.meta) : {}),
+    ...(kind !== undefined ? { kind } : {}),
+    ...(tags ? { tags } : {}),
+    ...(generator ? { generator } : {}),
+  };
   writeEntry(dir, run, meta, description);
-  console.log(
-    `added ${dir}/ (${meta.name}, ${meta.generator}, group ${group}). Read entry.md: the description is a first draft.`,
-  );
+  const what = `${dir}/ (${meta.name}, ${meta.generator}, group ${meta.group})`;
+  if (!old) console.log(`added ${what}. Read entry.md: the description is a first draft.`);
+  else if (isSameRun(old))
+    console.log(`replaced ${what}. The fields set by hand are kept; the description is a first draft again.`);
+  else console.log(`replaced ${what}: it was another run (${old.meta.name}), nothing of it is kept.`);
 }
 
 if (import.meta.main) {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      add: { type: "string" },
+      // `multiple` only to see a repeated --add
+      add: { type: "string", multiple: true },
       "add-all": { type: "boolean", default: false },
       slug: { type: "string" },
       kind: { type: "string" },
@@ -255,6 +292,9 @@ if (import.meta.main) {
       help: { type: "boolean", short: "h", default: false },
     },
   });
+  const single = (["slug", "kind", "tags", "force"] as const).filter(
+    (o) => values[o] !== undefined && values[o] !== false,
+  );
   try {
     if (values.help || (!values.add && !positionals.length)) {
       console.log(`Usage:
@@ -264,11 +304,14 @@ if (import.meta.main) {
   bun run import --add-all <results-dir>... [--generator tool@version]
                                       add every run that passed its checks and is not in the library yet`);
     } else if (values.add) {
+      const [runDir, ...more] = [...values.add, ...positionals];
+      if (more.length || values["add-all"])
+        throw new Error("--add takes one run folder; use --add-all <results-dir>... for several runs");
       const tags = values.tags
         ?.split(",")
         .map((t) => t.trim())
         .filter(Boolean);
-      addEntry(values.add, {
+      addEntry(runDir!, {
         slug: values.slug,
         kind: values.kind,
         tags,
@@ -277,6 +320,7 @@ if (import.meta.main) {
         entriesDir: values.entries,
       });
     } else if (values["add-all"]) {
+      if (single.length) throw new Error(`--${single.join(", --")} only with --add, not with --add-all`);
       const added = addAll(positionals, { entriesDir: values.entries, generator: values.generator });
       for (const a of added) {
         const score = a.run.judge ? String(a.run.judge.score).padStart(3) : "  -";
@@ -286,6 +330,8 @@ if (import.meta.main) {
       }
       console.log(`${added.length} entries added to ${values.entries}/. The descriptions are first drafts.`);
     } else {
+      const ignored = values.generator === undefined ? single : [...single, "generator"];
+      if (ignored.length) throw new Error(`--${ignored.join(", --")} without --add or --add-all`);
       const runs = findRunDirs(positionals).map(readRun);
       const entries = loadEntries(values.entries);
       const inLibrary = new Map<string, string>();
